@@ -152,6 +152,7 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 - The check cannot see limits on other chains, agreements off the ledger, or several people behind one key. It cannot see spending permissions that are older than about 7 days, unless the issuer has been silent for half a year. It says so each time.
 - A mint over the limit that goes to a contract is refused, not held, because the contract could be told that the units are there. The bridge can send it again when there is room. This also applies to people with a contract wallet.
 - A bridge transfer that also calls a contract is untested. Axelar would give that contract the address of Drawbridge as the token, and Drawbridge has no `transfer`.
+- The setup finds other assets of the same issuer in a public list. One that nobody holds, and whose contract the network has put to sleep, could be missing there. We did not test that.
 - It does not protect tokens that a bridge keeps in its own vault.
 
 ## Work on it

@@ -190,15 +190,18 @@ export async function openAllowances(chain, assets, issuer, atLeast = 0) {
     nativeToScVal('approve', { type: 'symbol' }).toXDR('base64'),
     arg.address(issuer).toXDR('base64'), '*', '*',
   ];
-  // A question can name five contracts. For more, all contracts are asked at once.
-  const filters = [{ type: 'contract', contractIds: contracts.length > 5 ? undefined : contracts, topics: [topic] }];
+  // Only the network's own token contracts are asked, because any other contract
+  // could answer with something made up. A question has room for 5 filters with 5
+  // contracts each.
+  const parted = (all, size) => Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
+  const questions = parted(parted(contracts, 5).map((contractIds) => ({ type: 'contract', contractIds, topics: [topic] })), 5);
   const found = new Set();
   // A server looks at 10,000 ledgers per question at most, so ask for all parts at once.
   const parts = [];
   for (let from = startLedger; from <= latestLedger; from += LEDGERS_PER_QUESTION) {
-    parts.push([from, Math.min(from + LEDGERS_PER_QUESTION, latestLedger + 1)]);
+    questions.forEach((filters) => parts.push([from, Math.min(from + LEDGERS_PER_QUESTION, latestLedger + 1), filters]));
   }
-  await Promise.all(parts.map(async ([from, to]) => {
+  await Promise.all(parts.map(async ([from, to, filters]) => {
     let page = await chain.patiently(() => chain.rpc.getEvents({ startLedger: from, endLedger: to, filters, limit: EVENTS_PER_ANSWER }));
     for (;;) {
       page.events.forEach((event) => found.add(`${event.contractId} ${scValToNative(event.topic[2])}`));
@@ -210,7 +213,7 @@ export async function openAllowances(chain, assets, issuer, atLeast = 0) {
     }
   }));
   const open = [];
-  for (const [contract, spender] of [...found].map((both) => both.split(' ')).filter(([id]) => contracts.includes(id))) {
+  for (const [contract, spender] of [...found].map((both) => both.split(' '))) {
     const amount = await chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender));
     if (amount > 0n) open.push({ contract, spender, amount });
   }

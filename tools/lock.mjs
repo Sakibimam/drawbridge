@@ -80,7 +80,7 @@ export async function lock(chain, keys, asset, drawbridge, { report = () => {}, 
       const had = original?.signers.map((s) => `${s.key} (${s.weight})`).join(', ');
       throw new Error(`${error.message}. The issuer could not get its keys back: ${second.message}. Repeat that with --give-back.${had ? ` Its keys were ${had}` : ''}`);
     });
-    refuse(`${error.message}. Nothing was locked, and the issuer has its keys back`);
+    refuse(`${error.message}. Nothing was locked, and ${original ? 'the issuer has its keys back' : 'the keys that you gave can sign for the issuer again'}`);
   }
   // More than a hundred sales do not fit into one transaction.
   for (;;) {
@@ -244,7 +244,8 @@ export async function preflight(chain, keys, asset, {
       weight: account.signers.find((s) => s.key === key.publicKey())?.weight
         ?? refuse(`The key ${key.publicKey()} cannot sign for the issuer of that asset. If an earlier run stopped halfway, give exactly the same keys as then`),
     })).sort((a, b) => b.weight - a.weight);
-    const needed = Math.max(account.low, account.medium, account.high, 1);
+    // Replacing the keys takes the high threshold. After that the new key can do all.
+    const needed = Math.max(account.low, account.high, 1);
     let weight = 0;
     // The network refuses a signature that is not needed.
     for (const one of mine) {

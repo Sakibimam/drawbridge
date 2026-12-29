@@ -119,6 +119,13 @@ const good = {
     }));
     return { ...settings, key: [issuer, second], payer: await chain.newAccount() };
   },
+  'two keys with a high medium threshold': async ({ issuer, good: settings }) => {
+    const second = Keypair.random();
+    await chain.send(issuer, Operation.setOptions({
+      signer: { ed25519PublicKey: second.publicKey(), weight: 1 }, lowThreshold: 1, medThreshold: 2, highThreshold: 1,
+    }));
+    return { ...settings, key: [issuer, second], payer: await chain.newAccount() };
+  },
   'a sale of another asset': async ({ issuer, good: settings }) => {
     await chain.send(issuer, Operation.manageSellOffer({
       selling: new Asset('OTHER', issuer.publicKey()), buying: Asset.native(), amount: '5', price: '1',
@@ -149,11 +156,11 @@ const good = {
     };
   },
   // More contracts than one question to the server can name.
-  'a permission for the last of six assets': async ({ issuer, good: settings }) => {
+  'a permission for the last of 31 assets': async ({ issuer, good: settings }) => {
     const { sequence } = await chain.latest();
-    const others = ['A', 'B', 'C', 'D', 'E'].map((code) => new Asset(code, issuer.publicKey()));
+    const others = Array.from({ length: 30 }, (_, i) => `N${i}`).map((code) => new Asset(code, issuer.publicKey()));
     await chain.send(await chain.newAccount(), others.map((other) => Operation.changeTrust({ asset: other })));
-    await chain.send(issuer, new Contract(await deployAsset(chain, issuer, others[4])).call('approve',
+    await chain.send(issuer, new Contract(await deployAsset(chain, issuer, others[29])).call('approve',
       arg.address(issuer.publicKey()), arg.address(two.publicKey()), arg.i128(5n * UNIT), arg.u32(sequence + 5000)));
     let taken = 0;
     return { ...settings, report: ({ step }) => { taken += /permission/.test(step); if (/locked/.test(step)) assert.equal(taken, 1); } };
