@@ -69,6 +69,21 @@ export function reach({ signers, medium, high }) {
   };
 }
 
+/**
+ * Whether anybody can act as this account. Ordinary keys are not the only ones:
+ * a secret word, a signed message or a transaction approved long ago also count.
+ */
+export function power(account) {
+  const keys = whoSigns(account);
+  if (keys) return { state: 'open', text: `signed by ${keys}` };
+  const { fewestOfAll, oneTime } = reach(account);
+  if (fewestOfAll === Infinity) return { state: 'closed', text: 'which nobody can sign for' };
+  const visible = { ...account, signers: account.signers.filter((s) => s.kind !== 'approved') };
+  return reach(visible).fewestOfAll < Infinity
+    ? { state: 'open', text: `signed with ${oneTime.some((s) => s.kind === 'secret') ? 'a secret word' : 'a message that was signed before'}` }
+    : { state: 'unknown', text: 'which has a transaction approved in advance' };
+}
+
 /** "One key", "2 of 4 keys", or null if no ordinary keys are enough. */
 export function whoSigns(account) {
   const { fewest, keys } = reach(account);

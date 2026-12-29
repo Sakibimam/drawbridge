@@ -4,13 +4,14 @@
 // Contracts are recognised by their functions and by the settings they store.
 // Anybody can copy those functions, so what a contract says about its own limits
 // only counts if its code is on the list in known.mjs.
+import { xdr } from '@stellar/stellar-sdk';
 import { arg, units } from './chain.mjs';
 import {
-  ask, entriesOf, hex, instances, interfaceOf, list, members, setting, symbol, whoCan,
+  MOST_MEMBERS, ask, entriesOf, hex, instances, interfaceOf, list, members, setting, symbol, whoCan,
 } from './contracts.mjs';
 import { short } from './issuer.mjs';
 import { KNOWN } from './known.mjs';
-import { accounts, whoSigns } from './signing.mjs';
+import { accounts, power } from './signing.mjs';
 
 const AXELAR = {
   mainnet: { service: 'CBDBMIOFHGWUFRYH3D3STI2DHBOWGDDBCRKQEUB4RGQEBVG74SEED6C6', list: 'https://api.axelarscan.io/api/getITSAssets' },
@@ -18,7 +19,13 @@ const AXELAR = {
 };
 /** Axelar counts per fixed period of six hours. */
 const AXELAR_PERIOD = 6 * 3600;
-const LAYERZERO_CHAINS = { mainnet: [30_100, 30_500], testnet: [40_100, 40_600] };
+/**
+ * Bridges cannot list their connected chains, so each possible id is looked up.
+ * The ranges cover every id in https://metadata.layerzero-api.com/v1/metadata on
+ * 29 Dec 2026, with room for new ones.
+ */
+const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+const LAYERZERO_CHAINS = { mainnet: [...range(30_000, 31_000), 33_002], testnet: [...range(40_000, 41_000), 43_002] };
 const NO_LIMIT = 'open';
 
 export function duration(seconds) {
@@ -44,7 +51,7 @@ export async function contractPaths(chain, id, ctx) {
   const face = await interfaceOf(chain, id, instance.hash);
   const has = (...names) => names.every((name) => face.functions.has(name));
   const me = { chain, id, instance, face, has, ctx };
-  const newCode = face.replaceable ? replacing(me) : null;
+  const newCode = instance.borrowed ? borrowing(me) : face.replaceable ? replacing(me) : null;
   newCode?.catch(() => {}); // handled below, after the slower part
 
   let paths;
@@ -59,17 +66,21 @@ export async function contractPaths(chain, id, ctx) {
     paths = await minterList(me, instance.settings.filter(([key]) => Array.isArray(key) && key[0] === 'Minter').map(([key]) => key[1]));
   } else paths = [unreadable(me)];
 
-  if (!KNOWN[instance.hash]) paths = paths.map(doubt);
   if (newCode) paths.push(await newCode);
-  return paths;
+  return KNOWN[instance.hash] ? paths : paths.map(doubt);
 }
 
-/** Bad news from code that we do not know is kept. Good news is not. */
+/**
+ * Good news from code that we do not know does not count. Bad news about new code
+ * does not either, because the function that we looked at can be a decoy.
+ */
 function doubt(path) {
-  if (path.state === 'open' || path.state === 'unknown') return path;
+  if (path.sure) return path;
   const { most, ...rest } = path;
-  return { ...rest, state: 'unknown', text: `${path.text} The contract says this about itself, and we do not know its code.` };
+  const state = path.state === 'open' && path.id !== 'replaced-code' ? 'open' : 'unknown';
+  return { ...rest, state, text: path.text.endsWith(DOUBT) ? path.text : `${path.text} ${DOUBT}` };
 }
+const DOUBT = 'The contract says this about itself, and we do not know its code.';
 
 /** An address as a person would describe it, and whether it can act at all. */
 async function whoIs(chain, address) {
@@ -77,58 +88,86 @@ async function whoIs(chain, address) {
   if (address.startsWith('C')) return { text: `the contract ${short(address)}`, state: 'unknown' };
   const account = (await accounts(chain, [address])).get(address);
   if (!account) return { text: `the deleted account ${short(address)}, which its first key can bring back`, state: 'open' };
-  const keys = whoSigns(account);
-  return keys ? { text: `${short(address)}, signed by ${keys}`, state: 'open' } : { text: `${short(address)}, which nobody can sign for`, state: 'closed' };
+  const { state, text } = power(account);
+  return { text: `${short(address)}, ${text}`, state };
 }
 
+/** Several addresses of which each one is enough. The most dangerous one is named. */
+async function whoAre(chain, addresses) {
+  const order = ['open', 'unknown', 'closed'];
+  const all = (await Promise.all(addresses.map(async (who) => ({ who, ...await whoIs(chain, who) }))))
+    .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
+  if (!all.length) return whoIs(chain);
+  const others = all.slice(1).filter((a) => a.state !== 'closed').length;
+  // "Nobody" is only true if we looked at everybody.
+  const state = all[0].state === 'closed' && all.length >= MOST_CANDIDATES ? 'unknown' : all[0].state;
+  return { ...all[0], state, text: `${all[0].text}${others ? `, or by ${others === 1 ? 'one other' : `${others} others`}` : ''}` };
+}
+
+const MOST_CANDIDATES = 40;
+/** Settings that answer the same as a getter, so it needs no question. */
+const NAMED_BY = { owner: 'Owner', get_owner: 'Owner', admin: 'Admin', get_admin: 'Admin' };
 /** Every address that the contract itself names as being in charge of something. */
 async function candidates({ chain, id, instance, has }) {
-  const getters = ['get_admin', 'owner', 'get_owner', 'admin', 'administrator', 'get_administrator', 'operator'].filter((n) => has(n));
-  const roles = has('get_role_member_count') ? ['UPGRADER_ROLE', 'upgrader', 'UPGRADER'] : [];
+  const getters = ['get_admin', 'owner', 'get_owner', 'admin', 'administrator', 'get_administrator', 'operator',
+    'get_minter_asset_controller'].filter((n) => has(n) && !setting(instance, NAMED_BY[n]));
+  const existing = has('get_existing_roles') ? await ask(chain, id, 'get_existing_roles') ?? [] : [];
+  // Contracts that can list their roles need no guessing.
+  const roles = existing.length ? existing
+    : has('get_role_member_count') && !has('get_existing_roles') ? ['UPGRADER_ROLE', 'upgrader', 'UPGRADER', 'SC_MGR'] : [];
+  const admins = has('get_role_admin') ? (await Promise.all(roles.map((role) => ask(chain, id, 'get_role_admin', symbol(role))))).filter(Boolean) : [];
   const named = [
-    ...(await Promise.all(roles.map((role) => members(chain, id, role)))).flat(),
     ...await Promise.all(getters.map((name) => ask(chain, id, name))),
+    ...(await Promise.all([...new Set([...roles, ...admins])].map((role) => members(chain, id, role)))).flat(),
     ...instance.settings.map(([, value]) => value),
   ];
-  return [...new Set(named.filter((v) => typeof v === 'string' && /^[GC][A-Z2-7]{55}$/.test(v)))].slice(0, 12);
+  return [...new Set(named.filter((v) => typeof v === 'string' && /^[GC][A-Z2-7]{55}$/.test(v)))].slice(0, MOST_CANDIDATES);
 }
 
-/** Who can give a role to themselves. */
-const granterOf = ({ chain, id }, role, all) => whoCan(chain, id, 'grant_role',
-  (who) => [arg.address(who), symbol(role), arg.address(who)], all);
+/**
+ * Everybody who can make one of these calls, or give themselves the role for it.
+ * `calls` holds [function, arguments for somebody]. The arguments change nothing,
+ * so a simulation can only be refused because of who asks.
+ */
+async function whoDecides(me, calls, roles = []) {
+  const { chain, id, face } = me;
+  me.candidates ??= candidates(me);
+  const all = await me.candidates;
+  const grant = face.functions.get('grant_role');
+  const grants = !grant ? [] : roles.map((role) => ['grant_role',
+    (who) => grant.map((input) => (/role/.test(input) ? symbol(role) : arg.address(who)))]);
+  const found = await Promise.all([...calls.filter(([name]) => face.functions.has(name)), ...grants]
+    .map(([name, args]) => whoCan(chain, id, name, args, all)));
+  return whoAre(chain, [...new Set(found.flat())]);
+}
 
-async function replacing(me) {
-  const { chain, id, instance, face } = me;
-  const all = await candidates(me);
+/** The call that installs the code that a contract already runs. */
+function sameCode({ face, instance }) {
   const name = ['upgrade', 'upgrade_contract', 'update_code'].find((n) => face.functions.has(n));
   const inputs = name ? face.functions.get(name) : [];
-  // Installing the code it already runs changes nothing, so the simulation can
-  // only be refused because of who asks.
+  if (inputs.filter((i) => /hash|wasm/.test(i)).length !== 1 || inputs.length > 2) return [];
   const same = arg.bytes(Uint8Array.from(instance.hash.match(/../g), (pair) => parseInt(pair, 16)));
-  const boss = name && inputs.filter((i) => /hash|wasm/.test(i)).length === 1 && inputs.length <= 2
-    ? await whoCan(chain, id, name, (who) => inputs.map((i) => (/hash|wasm/.test(i) ? same : arg.address(who))), all)
-    : null;
-  if (!boss && face.functions.has('grant_role') && face.functions.has('get_role_member')) {
-    // Nobody has the right now, but somebody can give it to themselves.
-    const granter = await granterOf(me, 'UPGRADER_ROLE', all);
-    const who = await whoIs(chain, granter);
-    return {
-      id: 'replaced-code',
-      name: 'New code for that contract',
-      state: who.state,
-      text: `The code can be replaced, and new code can print anything. Nobody has that right today. The right is given out by ${who.text}.`,
-      who: granter ?? undefined,
-    };
-  }
-  const who = await whoIs(chain, boss);
+  return [[name, (who) => inputs.map((i) => (/hash|wasm/.test(i) ? same : arg.address(who)))]];
+}
+
+async function replacing(me) {
+  const { who, text, state } = await whoDecides(me, sameCode(me), ['UPGRADER_ROLE']);
   return {
     id: 'replaced-code',
     name: 'New code for that contract',
-    state: who.state,
-    text: `The code can be replaced, and new code can print anything. ${boss ? `That takes ${who.text}.` : 'We could not find out who can do it.'}`,
-    who: boss ?? undefined,
+    state,
+    text: `The code can be replaced, and new code can print anything. ${who ? `That takes ${text}.` : 'We could not find out who can do it.'}`,
+    who,
   };
 }
+
+const borrowing = async () => ({
+  id: 'replaced-code',
+  name: 'New code for that contract',
+  state: 'unknown',
+  sure: true,
+  text: 'Its code is borrowed from a name that another contract keeps. Whoever runs that contract can put new code behind the name, and new code can print anything.',
+});
 
 function unreadable({ id, face }) {
   const printers = [...face.functions.keys()].filter((n) => /mint|issue|harvest|distribute|deposit/i.test(n) && !/^(get|is|has|max|preview|set)_/.test(n));
@@ -136,6 +175,7 @@ function unreadable({ id, face }) {
     id: 'admin',
     name: 'A contract with its own rules',
     state: 'unknown',
+    sure: true,
     text: `${short(id)} is in charge. We do not know this kind of contract, so its own rules decide who prints and how much.${printers.length ? ` Look at: ${printers.slice(0, 5).join(', ')}.` : ''}`,
   };
 }
@@ -145,27 +185,31 @@ function unreadable({ id, face }) {
 /** LayerZero's role manager and contracts with the same functions. */
 async function roleManager(me) {
   const { chain, id } = me;
-  const minters = async () => (await Promise.all((await members(chain, id, 'MINTER_ROLE')).filter(Boolean)
-    .map((minter) => minterPaths(me, minter)))).flat();
-  const appointing = async () => {
-    const role = await ask(chain, id, 'get_role_admin', symbol('MINTER_ROLE'));
-    const admins = role ? (await members(chain, id, role)).filter(Boolean) : [];
-    return appoint(chain, await granterOf(me, 'MINTER_ROLE', [...admins, ...await candidates(me)]));
-  };
-  const [paths, last] = await Promise.all([minters(), appointing()]);
-  return [...paths, last];
+  const [minters, count, appointing, leaving] = await Promise.all([
+    members(chain, id, 'MINTER_ROLE'),
+    ask(chain, id, 'get_role_member_count', symbol('MINTER_ROLE')),
+    whoDecides(me, [], ['MINTER_ROLE']),
+    handingOver(me),
+  ]);
+  const paths = (await Promise.all(minters.map((minter) => minterPaths(me, minter)))).flat();
+  if (count > MOST_MEMBERS) paths.push({ id: 'minter', name: 'More minters', state: 'unknown', text: `We read ${MOST_MEMBERS} of ${count} minters.` });
+  return [...paths, appoint(appointing), leaving];
 }
 
-async function appoint(chain, boss, extra = '') {
-  const who = await whoIs(chain, boss);
+/** Whoever can name another admin of the asset can name themselves, and print. */
+async function handingOver(me) {
+  const inputs = me.face.functions.get('set_admin') ?? [];
+  const { who, text, state } = await whoDecides(me, [
+    ['set_admin', (by) => inputs.map((i) => arg.address(/new/.test(i) ? me.id : by))],
+  ], ['ADMIN_MANAGER_ROLE']);
   return {
-    id: 'new-minter',
-    name: 'Adding another minter',
-    state: who.state,
-    text: `New minters are chosen by ${who.text}.${extra}`,
-    who: boss,
+    id: 'hand-over', name: 'Handing the token to a new admin', state, text: `A new admin can print anything. It is chosen by ${text}.`, who,
   };
 }
+
+const appoint = ({ who, text, state }) => ({
+  id: 'new-minter', name: 'Adding another minter', state, text: `New minters are chosen by ${text}.`, who,
+});
 
 /** Paxos gives each minter a bucket that fills up again. */
 async function quotaManager(me) {
@@ -175,20 +219,30 @@ async function quotaManager(me) {
     const [bucket, targets, anywhere] = await ask(chain, id, 'get_supply_controller_config', arg.address(minter));
     const most = {
       amount: bucket.capacity,
+      refills: true,
       seconds: bucket.refill_per_second > 0n ? bucket.capacity / bucket.refill_per_second : undefined,
     };
     const where = anywhere ? '' : ` Only to ${targets.length === 1 ? 'one approved address' : `${targets.length} approved addresses`}.`;
     return (await minterPaths(me, minter)).map((path) => {
+      if (path.id !== 'minter') return path;
       const tighter = path.most && rate(path.most) <= rate(most) ? path.most : most;
       return {
         ...path,
         state: 'capped',
         most: tighter,
-        text: `${path.text.replace('can print any amount.', 'can print.')} Its quota at the token is ${units(most.amount, ctx.decimals)} per ${duration(most.seconds ?? 86_400)}.${where}`,
+        text: `${path.text.replace('can print any amount.', 'can print.')} Its quota at the token is ${units(most.amount, ctx.decimals)} at once${most.seconds ? `, and it refills within ${duration(most.seconds).replace(/^(?=[a-z])/, 'one ')}` : ''}.${where}`,
       };
     });
   }));
-  return [...paths.flat(), await appoint(chain, await ask(chain, id, 'get_admin'))];
+  // Writing the limits that are set already changes nothing.
+  const [first] = minters;
+  const config = first && await ask(chain, id, 'get_supply_controller_config', arg.address(first));
+  const [boss, leaving] = await Promise.all([
+    whoDecides(me, config ? [['update_limit_config', (who) => [arg.address(who), arg.address(first),
+      arg.i128(config[0].capacity), arg.i128(config[0].refill_per_second)]]] : [], ['SC_MGR']),
+    handingOver(me),
+  ]);
+  return [...paths.flat(), { ...appoint(boss), text: `New minters and higher quotas are up to ${boss.text}.` }, leaving];
 }
 const rate = ({ amount, seconds = 86_400 }) => Number(amount) / Number(seconds);
 
@@ -208,9 +262,11 @@ async function circle(me) {
     };
   }));
   const [[, minter], quota] = minters[0] ?? [[]];
-  const controller = minter && await whoCan(chain, id, 'configure_minter',
-    () => [arg.address(minter), arg.address(quota)], [minter]);
-  return [...paths, await appoint(chain, controller)];
+  const controller = await ask(chain, id, 'get_minter_asset_controller');
+  return [...paths, appoint(await whoDecides(me, [
+    ...(minter ? [['configure_minter', () => [arg.address(minter), arg.address(quota)]]] : []),
+    ...(controller ? [['update_minter_asset_controller', () => [arg.address(controller)]]] : []),
+  ], []).then((boss) => (boss.who || !controller ? boss : whoAre(chain, [controller]))))];
 }
 
 /** Tokens that keep their own list of minters, such as Axelar's and Solv's. */
@@ -222,7 +278,7 @@ async function minterList(me, minters) {
   const service = AXELAR[chain.network.name].service;
   paths.push(boss === service
     ? { id: 'new-minter', name: 'Adding another minter', state: 'unknown', text: 'Axelar\'s token service chooses the minters.', who: boss }
-    : await appoint(chain, boss));
+    : appoint(await whoAre(chain, boss ? [boss] : [])));
   return paths;
 }
 
@@ -340,29 +396,65 @@ async function minterPaths({ chain, id: manager, ctx }, minter) {
     return [{ ...base, state: who.state, text: `${capital(who.text)}, can print any amount.` }];
   }
   if (kind.kind === 'layerzero') {
-    const path = { ...base, ...await layerzero(chain, minter, ctx) };
-    return [kind.known ? path : doubt(path)];
+    const paths = await Promise.all([
+      layerzero(chain, minter, ctx).then((path) => ({ ...base, ...path })), bridgeRules(chain, minter),
+    ]);
+    return kind.known ? paths : paths.map(doubt);
   }
-  if (kind.kind === 'axelar') return [{ ...base, ...await axelar(chain, minter, manager, ctx) }];
+  if (kind.kind === 'axelar') {
+    const path = { ...base, ...await axelar(chain, minter, manager, ctx) };
+    return [path, ...path.tokenId ? [await axelarRules(chain, path)] : []];
+  }
   return [{ ...base, state: 'unknown', text: `${short(minter)} is allowed to print. We do not know this kind of contract, so we cannot tell when it does.` }];
 }
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
+const rules = ({ who, text, state }, what) => ({
+  id: 'bridge-rules', name: 'Changing the rules of the bridge', state, text: `${what} can be changed by ${text}.`, who,
+});
+
+/** A limit is worth as much as the person who can raise it. */
+async function bridgeRules(chain, id) {
+  const instance = (await instances(chain, [id])).get(id);
+  const face = await interfaceOf(chain, id, instance.hash);
+  const me = { chain, id, instance, face, has: (...names) => names.every((n) => face.functions.has(n)) };
+  // Lanes that do not exist, so that no real setting is needed to ask.
+  const none = xdr.ScVal.scvVoid();
+  const lane = arg.u32(1);
+  const boss = await whoDecides(me, [
+    ['set_rate_limit', (who) => [list(symbol('Inbound')), lane, none, arg.address(who)]],
+    ['set_peer', (who) => [lane, none, arg.address(who)]],
+    ...sameCode(me),
+  ], ['RATE_LIMITER_MANAGER_ROLE', ...face.replaceable ? ['UPGRADER_ROLE'] : []]);
+  return rules(boss, `Its limit${face.replaceable ? ', its code' : ''} and the chains that it believes`);
+}
+
+async function axelarRules(chain, { tokenId, most }) {
+  const { service } = AXELAR[chain.network.name];
+  const instance = (await instances(chain, [service])).get(service);
+  const face = await interfaceOf(chain, service, instance.hash);
+  const me = { chain, id: service, instance, face, has: (...names) => names.every((n) => face.functions.has(n)) };
+  const token = arg.bytes(Uint8Array.from(tokenId.match(/../g), (pair) => parseInt(pair, 16)));
+  return rules(await whoDecides(me, [
+    ['set_flow_limit', (who) => [arg.address(who), token, most ? arg.i128(most.amount) : xdr.ScVal.scvVoid()]],
+    ...sameCode(me),
+  ]), 'Its limit and the code of Axelar\'s token service');
+}
+
 /** One lane for each connected chain, and a limit for each lane if one is set. */
 export async function layerzeroLanes(chain, bridge) {
-  const [from, to] = LAYERZERO_CHAINS[chain.network.name];
-  const chains = Array.from({ length: to - from }, (_, i) => from + i);
-  const [peers, limits] = await Promise.all([
-    entriesOf(chain, bridge, chains.map((e) => list(symbol('Peer'), arg.u32(e)))),
-    entriesOf(chain, bridge, chains.map((e) => list(symbol('RateLimit'), list(symbol('Inbound')), arg.u32(e)))),
-  ]);
+  const peers = await entriesOf(chain, bridge, LAYERZERO_CHAINS[chain.network.name].map((e) => list(symbol('Peer'), arg.u32(e))));
+  const limits = await entriesOf(chain, bridge,
+    peers.map(([[, lane]]) => list(symbol('RateLimit'), list(symbol('Inbound')), arg.u32(lane))));
   const limitOf = new Map(limits.map(([[, , lane], value]) => [lane, value?.config]));
-  return peers.map(([[, lane]]) => ({ lane, limit: limitOf.get(lane)?.limit, seconds: limitOf.get(lane)?.window_seconds }));
+  return peers.map(([[, lane]]) => ({
+    lane, limit: limitOf.get(lane)?.limit, seconds: limitOf.get(lane)?.window_seconds, net: limitOf.get(lane)?.mode?.[0] === 'Net',
+  }));
 }
 
 async function layerzero(chain, bridge, ctx) {
   const lanes = await layerzeroLanes(chain, bridge);
-  if (!lanes.length) return { state: 'closed', text: 'No other chain is connected.' };
+  if (!lanes.length) return { state: 'unknown', text: 'We found no connected chain, but the bridge cannot list them, so one can be missing here.' };
   const from = lanes.length === 1 ? 'one other chain' : `${lanes.length} other chains`;
   const free = lanes.filter((l) => l.limit === undefined);
   if (free.length) {
@@ -372,15 +464,14 @@ async function layerzero(chain, bridge, ctx) {
       text: `A message from ${from} prints new ${ctx.code}.${free.length === lanes.length ? ' No limit is set on Stellar.' : ` No limit is set for ${free.length} of them.`}`,
     };
   }
-  const seconds = lanes[0].seconds;
-  const same = lanes.every((l) => l.seconds === seconds);
-  const amount = lanes.reduce((sum, l) => sum + (same ? l.limit : l.limit * 86_400n / l.seconds), 0n);
-  const most = { amount, seconds: same ? seconds : 86_400n };
+  // The limit drains all the time. All of it can go at once, and again later.
+  const amount = lanes.reduce((sum, l) => sum + l.limit, 0n);
+  const seconds = lanes.map((l) => l.seconds).reduce((a, b) => (b < a ? b : a));
   return {
     state: 'capped',
     lanes,
-    most,
-    text: `A message from ${from} prints new ${ctx.code}. The bridge stops at ${units(amount, ctx.decimals)} per ${duration(most.seconds)}. A mint above that fails and has to be sent again.`,
+    most: { amount, seconds, refills: true },
+    text: `A message from ${from} prints new ${ctx.code}. The bridge stops at ${units(amount, ctx.decimals)} at once, and that refills within ${duration(seconds).replace(/^(?=[a-z])/, 'one ')}.${lanes.some((l) => l.net) ? ' Coins that leave make more room.' : ''} A mint above that fails and has to be sent again.`,
   };
 }
 
@@ -406,6 +497,6 @@ async function axelar(chain, manager, token, ctx) {
       state: 'capped',
       tokenId: hex(tokenId),
       most: { amount: limit, seconds: AXELAR_PERIOD },
-      text: `A message from another chain prints new ${ctx.code}. Axelar stops at ${units(limit, ctx.decimals)} per 6 hours. A mint above that fails and has to be sent again.`,
+      text: `A message from another chain prints new ${ctx.code}. Axelar stops at ${units(limit, ctx.decimals)} per 6 hours. Coins that leave make more room. A mint above that fails and has to be sent again.`,
     };
 }

@@ -21,7 +21,7 @@ export async function heldFor(chain, drawbridge, to, newest = 2000) {
 const when = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** `state` is one of waiting, ready, asks, stopped, done. */
-export function explain({ amount, state, canReceive = true, outlook: [kind, at] }, { code, decimals = 7, now = Date.now() / 1000 }) {
+export function explain({ amount, state, canReceive = true, outlook: [kind, at] = [] }, { code, decimals = 7, now = Date.now() / 1000 }) {
   const what = `${units(amount, decimals)} ${code}`;
   const open = !['Cancelled', 'Released'].includes(kind);
   if (open && !canReceive) {
@@ -39,6 +39,7 @@ export function explain({ amount, state, canReceive = true, outlook: [kind, at] 
     case 'Paused': return { state: 'asks', text: `${what} is safe, but its bridge is paused. The issuer has to approve it or open the bridge again.` };
     case 'NotInControl': return { state: 'asks', text: `${what} is held, but Drawbridge does not run this token any more. Ask the issuer.` };
     case 'Cancelled': return { state: 'stopped', text: `${what} was cancelled. Nothing was created. If it was an honest transfer, ask the issuer to reopen it.` };
-    default: return { state: 'done', text: 'Released in full.' };
+    case 'Released': return { state: 'done', text: 'Released in full.' };
+    default: return { state: 'asks', text: `${what} is held. We could not read what it waits for.` };
   }
 }

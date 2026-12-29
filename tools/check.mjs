@@ -5,7 +5,7 @@ import { StrKey } from '@stellar/stellar-sdk';
 import { ask, instances, interfaceOf } from './contracts.mjs';
 import { contractPaths, duration } from './behind.mjs';
 import { issuerPaths, parseAsset, readIssuer, short } from './issuer.mjs';
-import { accounts, whoSigns } from './signing.mjs';
+import { accounts, power } from './signing.mjs';
 
 /** Worst first. */
 export const STATES = {
@@ -20,16 +20,25 @@ export async function check(chain, text) {
   const id = text.trim();
   if (StrKey.isValidContract(id)) {
     const instance = (await instances(chain, [id])).get(id);
-    if (!instance) throw new Error('There is no live contract with that address');
+    if (!instance) throw new Error(`There is no live contract with that address on ${chain.network.name}`);
     if (!instance.isAsset) {
       const behind = await tokenBehind(chain, id, instance);
-      return behind ? check(chain, behind) : checkToken(chain, id);
+      // It may only point at a token. The token has to point back.
+      const result = behind && await checkContract(chain, behind);
+      return result?.paths.some((path) => path.who === id) || (result && result.admin === id)
+        ? { ...result, pasted: id } : checkToken(chain, id);
     }
-    const name = await ask(chain, id, 'name');
-    if (name === 'native') throw new Error('Lumens have no issuer. Nobody can print them');
-    return checkAsset(chain, parseAsset(name));
+    return checkContract(chain, id);
   }
   return checkAsset(chain, parseAsset(id));
+}
+
+/** The token contract of a classic asset. Undefined for every other contract. */
+async function checkContract(chain, id) {
+  if (!(await instances(chain, [id])).get(id)?.isAsset) return undefined;
+  const name = await ask(chain, id, 'name');
+  if (name === 'native') throw new Error('Lumens have no issuer. Nobody can print them');
+  return checkAsset(chain, parseAsset(name));
 }
 
 /**
@@ -47,7 +56,10 @@ async function tokenBehind(chain, id, instance) {
 async function checkToken(chain, id) {
   const [code, decimals, supply] = await Promise.all(['symbol', 'decimals', 'total_supply'].map((f) => ask(chain, id, f)));
   if (decimals === undefined) throw new Error('That contract is not a token');
-  const ctx = { code: code ?? short(id), decimals };
+  // A contract can answer anything here, also things that would break the page.
+  if (!Number.isInteger(decimals) || decimals > 38) throw new Error('That contract gives an impossible number of decimals');
+  const plain = String(code ?? '').replace(/[^\p{L}\p{N}\p{S} ._-]/gu, '').trim().slice(0, 32);
+  const ctx = { code: plain || short(id), decimals };
   return finish({ asset: id, code: ctx.code, contract: id, decimals, supply, admin: id, paths: await contractPaths(chain, id, ctx) });
 }
 
@@ -55,43 +67,43 @@ async function checkAsset(chain, asset) {
   const issuer = asset.getIssuer();
   const contract = asset.contractId(chain.network.passphrase);
   const ctx = { code: asset.code, decimals: 7 };
-  const [facts, admin, supply] = await Promise.all([
-    readIssuer(chain, asset), adminOf(chain, contract), supplyOf(chain, asset),
+  const about = adminOf(chain, contract).then(async (admin) => ({
+    admin, behind: admin?.startsWith('C') ? await contractPaths(chain, admin, ctx) : undefined,
+  }));
+  const [facts, { admin, behind }, supply] = await Promise.all([
+    readIssuer(chain, asset), about, supplyOf(chain, asset),
   ]);
   if (!facts.account && !facts.offers.length && supply === undefined && !admin) {
     throw new Error('Nobody has issued an asset with that name');
   }
   const paths = issuerPaths(facts, asset.code);
-  paths.push(...await adminPaths(chain, admin, issuer, facts, ctx));
+  paths.push(...behind ?? await adminPaths(chain, admin, issuer, facts));
   return finish({ asset: asset.toString(), code: asset.code, contract, decimals: 7, supply, admin: admin ?? issuer, issuer, paths });
 }
 
 /** Also works for an archived contract, because asking wakes it up in the simulation. */
 const adminOf = (chain, contract) => ask(chain, contract, 'admin');
 
-async function adminPaths(chain, admin, issuer, facts, ctx) {
+/** The admin is an account here. */
+async function adminPaths(chain, admin, issuer, facts) {
   const base = { id: 'admin', name: 'The token contract\'s admin' };
   if (!admin || admin === issuer) {
-    const can = !facts.account || whoSigns(facts.account);
+    const state = facts.account ? power(facts.account).state : 'open';
     return [{
       ...base,
-      state: can ? 'open' : 'closed',
-      text: `${admin ? 'The admin is the issuer itself' : 'The token contract is not used yet. Its first admin would be the issuer'}, ${can ? 'so the same keys can print there.' : 'and the issuer is locked.'}`,
+      state,
+      text: `${admin ? 'The admin is the issuer itself' : 'The token contract is not used yet. Its first admin would be the issuer'}, ${state === 'closed' ? 'and the issuer is locked.' : 'so whoever can sign for the issuer can print there.'}`,
     }];
   }
-  if (admin.startsWith('G')) {
-    const account = (await accounts(chain, [admin])).get(admin);
-    const who = account && whoSigns(account);
-    return [{
-      ...base,
-      state: !account || who ? 'open' : 'closed',
-      text: !account ? 'The admin account was deleted. Its first key can bring it back and print.'
-        : who ? `The admin is another account, ${short(admin)}. There, ${who} can print any amount.`
-          : `The admin is ${short(admin)}, and nobody can sign for it.`,
-      who: admin,
-    }];
-  }
-  return contractPaths(chain, admin, ctx);
+  const account = (await accounts(chain, [admin])).get(admin);
+  const who = account && power(account);
+  return [{
+    ...base,
+    state: who?.state ?? 'open',
+    text: who ? `The admin is another account, ${short(admin)}, ${who.text}.${who.state === 'open' ? ' It can print any amount.' : ''}`
+      : 'The admin account was deleted. Its first key can bring it back and print.',
+    who: admin,
+  }];
 }
 
 async function supplyOf(chain, asset) {
@@ -116,7 +128,7 @@ function finish(result) {
 function shareOf({ state, most }, supply) {
   if (state !== 'capped' || !most?.amount || !supply) return undefined;
   const times = Number(most.amount) / Number(supply);
-  const per = most.seconds ? ` per ${duration(most.seconds)}` : '';
+  const per = most.refills ? ' at once' : most.seconds ? ` per ${duration(most.seconds)}` : '';
   if (times >= 1.5) return `${times >= 100 ? Math.round(times).toLocaleString('en-US') : Number(times.toPrecision(2))} times everything that exists${per}`;
   const percent = times * 100;
   return `${percent >= 1 ? Math.round(percent) : percent < 0.01 ? 'under 0.01' : Number(percent.toPrecision(1))}% of everything that exists${per}`;

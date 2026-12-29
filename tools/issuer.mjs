@@ -92,7 +92,7 @@ function offerAndAllowance(offers, allowances, code) {
     name: 'An open sale by the issuer',
     state: 'capped',
     most: { amount: BigInt(offer.amount.replace('.', '')) },
-    text: `Anyone who pays ${price(offer.price)} ${offer.buying.code} for each one can create up to ${units(offer.amount.replace('.', ''))} ${code}. This works while the issuer is locked.`,
+    text: `Anyone who pays ${price(offer.price)} ${offer.buying.code} for each one can create up to ${units(offer.amount.replace('.', ''))} ${code}. This needs no signature from the issuer.`,
     next: offer.buying.issuer ? `${offer.buying.code}:${offer.buying.issuer}` : undefined,
     offer,
   }));
@@ -109,14 +109,15 @@ function offerAndAllowance(offers, allowances, code) {
       spender,
     });
   }
-  if (!allowances.open.length) {
+  // Finding one does not mean that there is no older one.
+  if (!allowances.open.length || !allowances.complete) {
     paths.push({
       id: 'allowance',
       name: 'A spending permission from the issuer',
       state: allowances.complete ? 'closed' : 'unknown',
       text: allowances.complete
         ? 'There is none.'
-        : `None was given since ${allowances.since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Public servers forget older ones, and one can live for half a year.`,
+        : `${allowances.open.length ? 'There can be older ones.' : 'None is visible.'} We see those given since ${allowances.since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Public servers forget the rest, and one can live for half a year.`,
     });
   }
   return paths;

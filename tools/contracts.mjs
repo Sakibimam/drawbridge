@@ -21,6 +21,8 @@ export async function instances(chain, ids) {
       found.set(Address.fromScAddress(val.contractData.contract).toString(), {
         isAsset,
         hash: isAsset ? null : hex(executable.wasmHash?.value),
+        // Since protocol 28 a contract can use the code that another one names.
+        borrowed: executable.type === 'contractExecutableExternalRef',
         settings: (storage ?? []).map(({ key, val: value }) => [plain(key), plain(value)]),
       });
     }
@@ -94,26 +96,28 @@ export async function ask(chain, id, name, ...args) {
 }
 
 /**
- * Who has to sign a call, found by simulating it for each candidate. Lever does
- * the same: https://github.com/leverwatch/lever. Null if no candidate can.
+ * Everybody who can make a call, found by simulating it for each candidate. Lever
+ * does the same: https://github.com/leverwatch/lever.
  */
 export async function whoCan(chain, id, name, args, candidates) {
-  for (const candidate of candidates) {
+  const found = await Promise.all(candidates.map(async (candidate) => {
     try {
       const { result } = await chain.patiently(() => chain.simulate(id, name, ...args(candidate)));
       const signers = (result.auth ?? []).map(({ credentials: c }) => c.address ?? c.addressV2)
         .filter(Boolean).map(({ address }) => Address.fromScAddress(address).toString());
-      if (signers.length) return signers[0];
+      return signers[0];
     } catch (error) {
       if (error.name !== 'Refused') throw error;
+      return undefined;
     }
-  }
-  return null;
+  }));
+  return [...new Set(found.filter(Boolean))];
 }
 
+export const MOST_MEMBERS = 200;
 /** Everybody who holds a role, for contracts with the usual role functions. */
 export async function members(chain, id, role) {
   const count = await ask(chain, id, 'get_role_member_count', symbol(role)) ?? 0;
-  return Promise.all(Array.from({ length: Math.min(count, 50) },
-    (_, i) => ask(chain, id, 'get_role_member', symbol(role), arg.u32(i))));
+  return (await Promise.all(Array.from({ length: Math.min(count, MOST_MEMBERS) },
+    (_, i) => ask(chain, id, 'get_role_member', symbol(role), arg.u32(i))))).filter(Boolean);
 }
