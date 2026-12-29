@@ -40,9 +40,31 @@ impl Meter {
 
     /// What still fits now. Zero if a lowered limit is already exceeded.
     pub fn room(&self, now: u64, secs: u64) -> i128 {
+        (self.limit - self.used(now, secs)).max(0)
+    }
+
+    pub fn used(&self, now: u64, secs: u64) -> i128 {
         let mut rolled = self.clone();
         rolled.roll(now, secs);
-        (self.limit - rolled.slots.iter().sum::<i128>()).max(0)
+        rolled.slots.iter().sum()
+    }
+
+    /// The first moment from `now` on when `amount` fits, if nothing else is
+    /// charged until then. `None` if it is more than the limit.
+    pub fn fits_at(&self, now: u64, secs: u64, amount: i128) -> Option<u64> {
+        if amount > self.limit {
+            return None;
+        }
+        let bucket = secs / BUCKETS;
+        (0..=SLOTS)
+            .map(|step| {
+                if step == 0 {
+                    now
+                } else {
+                    (now / bucket + step) * bucket
+                }
+            })
+            .find(|at| self.room(*at, secs) >= amount)
     }
 
     /// Counts `amount` and returns true, or changes nothing and returns false.

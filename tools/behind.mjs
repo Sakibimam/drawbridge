@@ -2,14 +2,14 @@
 // before a limit stops it, and who can change its rules.
 //
 // Contracts are recognised by their functions and by the settings they store.
-// Names come from us, so a contract that only looks like a bridge is never
-// called safe: "closed" is only said about code that cannot change and about
-// limits that the network itself returned.
+// Anybody can copy those functions, so what a contract says about its own limits
+// only counts if its code is on the list in known.mjs.
 import { arg, units } from './chain.mjs';
 import {
   ask, entriesOf, hex, instances, interfaceOf, list, members, setting, symbol, whoCan,
 } from './contracts.mjs';
 import { short } from './issuer.mjs';
+import { KNOWN } from './known.mjs';
 import { accounts, whoSigns } from './signing.mjs';
 
 const AXELAR = {
@@ -28,6 +28,13 @@ export function duration(seconds) {
   return count === 1 ? fits[1] : `${count} ${fits[1]}s`;
 }
 
+const HACKED = {
+  id: 'minter',
+  name: 'The bridge',
+  state: 'open',
+  text: 'A message from another chain creates units. No limit is set. This demo bridge is hacked: it believes anybody.',
+};
+
 /** All paths that lead through the contract `id`. */
 export async function contractPaths(chain, id, ctx) {
   const instance = (await instances(chain, [id])).get(id);
@@ -40,7 +47,8 @@ export async function contractPaths(chain, id, ctx) {
 
   let paths;
   if (has('in_control', 'room', 'bridges')) paths = await drawbridge(me);
-  else if (has('request_mint', 'vote_recovery', 'minter_room')) paths = ceiling(me);
+  else if (has('request_mint', 'vote_recovery', 'minter_room')) paths = [ceiling(me)];
+  else if (KNOWN[instance.hash] === 'Demo bridge') paths = [{ ...HACKED, who: id }];
   else if (has('underlying_sac', 'get_existing_roles')) paths = await roleManager(me);
   else if (has('get_all_sc_addresses', 'get_supply_controller_config')) paths = await quotaManager(me);
   else if (has('get_minter_allow_asset', 'swap_mint')) paths = await circle(me);
@@ -49,8 +57,16 @@ export async function contractPaths(chain, id, ctx) {
     paths = await minterList(me, instance.settings.filter(([key]) => Array.isArray(key) && key[0] === 'Minter').map(([key]) => key[1]));
   } else paths = [unreadable(me)];
 
+  if (!KNOWN[instance.hash]) paths = paths.map(doubt);
   if (face.replaceable) paths.push(await replacing(me));
   return paths;
+}
+
+/** Bad news from code that we do not know is kept. Good news is not. */
+function doubt(path) {
+  if (path.state === 'open' || path.state === 'unknown') return path;
+  const { most, ...rest } = path;
+  return { ...rest, state: 'unknown', text: `${path.text} The contract says this about itself, and we do not know its code.` };
 }
 
 /** An address as a person would describe it, and whether it can act at all. */
@@ -215,7 +231,7 @@ async function drawbridge(me) {
     const room = await ask(chain, id, 'room', arg.address(bridge));
     const name = (await kindOf(chain, bridge)).name;
     return room.limit === 0n
-      ? { id: 'minter', name, state: 'closed', text: 'Closed at Drawbridge. New mints are held.', who: bridge }
+      ? { id: 'minter', name, state: 'closed', text: 'Paused at Drawbridge. Everything it sends is held.', who: bridge }
       : {
         id: 'minter',
         name,
@@ -230,14 +246,17 @@ async function drawbridge(me) {
     id: 'new-minter',
     name: 'Adding another minter',
     state: 'delayed',
-    text: `The owner, ${who.text}, can propose it. It waits ${duration(config.wait)} in public, and every guardian can stop it.`,
+    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait)} in public, and any of ${config.guardians.length} guardians can stop it.`,
     who: config.owner,
   }];
 }
 
-function ceiling({ id }) {
-  return [{ id: 'admin', name: 'Ceiling', state: 'capped', text: `${short(id)} looks like Ceiling, which limits each minter and lets guardians stop larger mints.` }];
-}
+const ceiling = ({ id }) => ({
+  id: 'admin',
+  name: 'A contract with its own rules',
+  state: 'unknown',
+  text: `${short(id)} has the functions of Ceiling, which limits each minter and lets guardians stop larger mints. Its own page shows the limits.`,
+});
 
 // ---- Bridges ----------------------------------------------------------------
 
@@ -248,8 +267,9 @@ async function kindOf(chain, minter) {
   if (!instance || instance.isAsset) return { kind: 'unknown', name: 'A contract that may print' };
   const face = await interfaceOf(chain, minter, instance.hash);
   if (face.functions.has('lz_receive') && face.functions.has('peer')) {
-    return { kind: 'layerzero', name: 'A LayerZero bridge', limits: face.functions.has('rate_limit_config') };
+    return { kind: 'layerzero', name: 'A LayerZero bridge', known: Boolean(KNOWN[instance.hash]) };
   }
+  if (KNOWN[instance.hash] === 'Demo bridge') return { kind: 'demo', name: 'The bridge' };
   if (setting(instance, 'Interfaces_Owner') === AXELAR[chain.network.name].service) {
     return { kind: 'axelar', name: 'An Axelar bridge' };
   }
@@ -263,7 +283,10 @@ async function minterPaths({ chain, id: manager, ctx }, minter) {
     const who = await whoIs(chain, minter);
     return [{ ...base, state: who.state, text: `${capital(who.text)}, can print any amount.` }];
   }
-  if (kind.kind === 'layerzero') return [{ ...base, ...await layerzero(chain, minter, ctx, kind.limits) }];
+  if (kind.kind === 'layerzero') {
+    const path = { ...base, ...await layerzero(chain, minter, ctx) };
+    return [kind.known ? path : doubt(path)];
+  }
   if (kind.kind === 'axelar') return [{ ...base, ...await axelar(chain, minter, manager, ctx) }];
   return [{ ...base, state: 'unknown', text: `${short(minter)} is allowed to print. We do not know this kind of contract, so we cannot tell when it does.` }];
 }

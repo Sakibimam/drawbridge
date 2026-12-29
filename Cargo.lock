@@ -514,13 +514,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "demo-desk"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
 name = "demo-minter"
 version = "0.1.0"
 dependencies = [

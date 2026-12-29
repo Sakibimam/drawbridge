@@ -2,7 +2,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Operation } from '@stellar/stellar-sdk';
-import { arg } from './chain.mjs';
 
 export const wasm = (name) => readFileSync(new URL(`../artifacts/${name}.wasm`, import.meta.url));
 
@@ -20,6 +19,4 @@ export async function deployAsset(chain, key, asset) {
   return asset.contractId(chain.network.passphrase);
 }
 
-export function drawbridgeArgs({ token, owner, guardian, window = 86_400, wait = 3_600 }) {
-  return [arg.address(token), arg.address(owner), arg.address(guardian), arg.u64(window), arg.u64(wait)];
-}
+export { drawbridgeArgs } from './setup.mjs';

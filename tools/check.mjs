@@ -2,7 +2,7 @@
 // stops them?" Reads only. Works for classic assets and for contract tokens.
 import { StrKey } from '@stellar/stellar-sdk';
 
-import { ask, instances } from './contracts.mjs';
+import { ask, instances, interfaceOf } from './contracts.mjs';
 import { contractPaths, duration } from './behind.mjs';
 import { issuerPaths, parseAsset, readIssuer, short } from './issuer.mjs';
 import { accounts, whoSigns } from './signing.mjs';
@@ -21,12 +21,27 @@ export async function check(chain, text) {
   if (StrKey.isValidContract(id)) {
     const instance = (await instances(chain, [id])).get(id);
     if (!instance) throw new Error('There is no live contract with that address');
-    if (!instance.isAsset) return checkToken(chain, id);
+    if (!instance.isAsset) {
+      const behind = await tokenBehind(chain, id, instance);
+      return behind ? check(chain, behind) : checkToken(chain, id);
+    }
     const name = await ask(chain, id, 'name');
     if (name === 'native') throw new Error('Lumens have no issuer. Nobody can print them');
     return checkAsset(chain, parseAsset(name));
   }
   return checkAsset(chain, parseAsset(id));
+}
+
+/**
+ * People may paste a bridge or an admin contract instead of the token. Those
+ * answer some token questions too, and would hide what the issuer can do.
+ */
+async function tokenBehind(chain, id, instance) {
+  const { functions } = await interfaceOf(chain, id, instance.hash);
+  const real = functions.has('in_control') ? (await ask(chain, id, 'config'))?.token
+    : functions.has('underlying_sac') ? await ask(chain, id, 'underlying_sac')
+      : functions.has('lz_receive') && functions.has('token') ? await ask(chain, id, 'token') : undefined;
+  return StrKey.isValidContract(real ?? '') && real !== id ? real : undefined;
 }
 
 async function checkToken(chain, id) {

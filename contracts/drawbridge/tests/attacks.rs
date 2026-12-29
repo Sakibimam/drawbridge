@@ -2,7 +2,7 @@
 mod common;
 use common::*;
 use drawbridge::{Change, Error};
-use soroban_sdk::{testutils::Address as _, Address, IntoVal};
+use soroban_sdk::{testutils::Address as _, vec, Address, IntoVal};
 
 const FORGED: i128 = 1_000_000;
 
@@ -91,10 +91,31 @@ fn closing_a_bridge_stops_new_held_and_approved_mints_in_one_call() {
     // Still accepted from the bridge, so an honest message is not stuck.
     w.axelar(1);
     w.wait(10 * DAY);
-    for id in 1..=3 {
-        assert_eq!(w.gate.try_release(&id), Err(Ok(Error::BridgeClosed)));
+    for (id, why) in [
+        (1, Error::BridgeClosed),
+        (2, Error::Outdated),
+        (3, Error::BridgeClosed),
+    ] {
+        assert_eq!(w.gate.try_release(&id), Err(Ok(why)));
     }
     assert_eq!(w.balance(), LIMIT);
+}
+
+/// Staying just under the limit is the quiet theft. It gets loud on day four.
+#[test]
+fn dripping_under_the_limit_runs_into_holds() {
+    let w = World::new();
+    for _ in 0..28 {
+        w.axelar(LIMIT);
+        w.wait(DAY + DAY / 24);
+    }
+    assert!(w.balance() <= 5 * 3 * LIMIT, "{}", w.balance());
+    assert!(w.gate.held_count() >= 13, "{}", w.gate.held_count());
+    // The first hold came on the fourth day.
+    assert_eq!(
+        w.gate.held(&1).unwrap().ready_at,
+        1_800_000_000 + 3 * (DAY + DAY / 24) + WAIT
+    );
 }
 
 #[test]
@@ -115,22 +136,101 @@ fn a_stolen_owner_key_cannot_pass_a_watching_guardian() {
     w.axelar(FORGED);
     w.gate.approve(&1);
     let raise = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
-    let guardian = w.gate.propose(&Change::Guardian(Address::generate(&w.env)));
+    let mine = vec![&w.env, Address::generate(&w.env), Address::generate(&w.env)];
+    let guardian = w.gate.propose(&Change::Guardians(mine));
     let leave = w.gate.propose(&Change::HandOver(Address::generate(&w.env)));
     // Everything the owner can start is visible for a full wait.
     w.wait(WAIT - 1);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::TooEarly)));
     for id in [raise, guardian, leave] {
         assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::TooEarly)));
-        w.gate.cancel_proposal(&w.guardian, &id);
     }
+    w.gate.object(&w.guardian, &leave);
+    w.gate.object(&w.others[0], &leave);
     w.gate.cancel(&w.guardian, &1);
-    w.wait(10 * DAY);
+    w.wait(1);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::Cancelled)));
     for id in [raise, guardian, leave] {
-        assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::NoSuchProposal)));
+        assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Stopped)));
+        assert_eq!(w.gate.proposal(&id), None);
     }
     assert_eq!(w.balance(), 0);
+}
+
+#[test]
+fn one_no_stops_a_flood_of_proposals() {
+    let w = World::new();
+    let leave = Change::HandOver(Address::generate(&w.env));
+    for _ in 0..100 {
+        w.gate.propose(&leave);
+    }
+    w.gate.object(&w.guardian, &100);
+    let later = w.gate.propose(&leave);
+    w.wait(WAIT);
+    for id in [1, 50, 100] {
+        assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Stopped)));
+    }
+    // Nobody can object to what was not proposed yet.
+    assert_eq!(
+        w.gate.try_object(&w.guardian, &(later + 1)),
+        Err(Ok(Error::NoSuchProposal))
+    );
+    w.gate.apply(&later);
+}
+
+/// It objects to everything, and still loses its place after one wait.
+#[test]
+fn a_stolen_guardian_key_cannot_keep_its_place() {
+    let w = World::new();
+    w.axelar(50_000);
+    w.gate.cancel(&w.guardian, &1);
+    let fresh = Address::generate(&w.env);
+    let new = vec![&w.env, w.others[0].clone(), w.others[1].clone(), fresh];
+    let replace = w.gate.propose(&Change::Guardians(new));
+    let raise = w.gate.set_limit(&w.axelar.address, &LIMIT).unwrap();
+    w.gate.object(&w.guardian, &raise);
+    w.wait(WAIT);
+    assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Stopped)));
+    w.gate.apply(&replace);
+    // Nothing from before survives a change of guardians.
+    assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Stopped)));
+    // The honest transfer that it cancelled still arrives.
+    w.gate.reopen(&1);
+    w.gate.approve(&1);
+    w.wait(WAIT);
+    w.gate.release(&1);
+    assert_eq!(w.balance(), 50_000);
+}
+
+#[test]
+fn most_guardians_together_keep_their_places() {
+    let w = World::new();
+    let mine = vec![&w.env, Address::generate(&w.env), Address::generate(&w.env)];
+    let id = w.gate.propose(&Change::Guardians(mine));
+    w.gate.object(&w.guardian, &id);
+    assert!(w.gate.proposal(&id).is_some());
+    w.gate.object(&w.others[1], &id);
+    w.wait(WAIT);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Stopped)));
+}
+
+/// Cancelling forged mints one by one must not undo the approval of an honest
+/// one. Closing the bridge again does undo it.
+#[test]
+fn an_approval_survives_the_clean_up_after_a_hack() {
+    let w = World::new();
+    for amount in [50_000, FORGED, FORGED] {
+        w.axelar(amount);
+    }
+    w.gate.cancel(&w.guardian, &2);
+    w.gate.approve(&1);
+    w.gate.cancel(&w.guardian, &3);
+    w.wait(WAIT);
+    w.gate.release(&1);
+    assert_eq!(w.balance(), 50_000);
+    assert_eq!(w.gate.try_cancel(&w.guardian, &1), Err(Ok(Error::Released)));
+    assert_eq!(w.gate.try_reopen(&1), Err(Ok(Error::Released)));
+    assert_eq!(w.gate.try_approve(&1), Err(Ok(Error::Released)));
 }
 
 #[test]
@@ -178,7 +278,7 @@ fn a_stranger_cannot_mint_or_change_anything() {
     let refused = Err(Ok(Error::NotInCharge));
     assert_eq!(w.gate.try_cancel(&thief, &1), refused);
     assert_eq!(w.gate.try_close(&thief, &w.axelar.address), refused);
-    assert_eq!(w.gate.try_cancel_proposal(&thief, &1), refused);
+    assert_eq!(w.gate.try_object(&thief, &1), refused);
     let refused = Err(Ok(Error::NotABridge));
     assert_eq!(w.gate.try_mint_from(&thief, &thief, &1), refused);
     assert_eq!(w.gate.try_mint(&thief, &1, &thief), refused);
@@ -202,7 +302,7 @@ fn every_call_needs_the_right_signature() {
     assert!(g.try_close(&w.guardian, bridge).is_err());
     assert!(g.try_set_limit(bridge, &0).is_err());
     assert!(g.try_propose(&Change::HandOver(w.holder.clone())).is_err());
-    assert!(g.try_cancel_proposal(&w.guardian, &proposal).is_err());
+    assert!(g.try_object(&w.guardian, &proposal).is_err());
     assert!(g.try_set_authorized(&w.holder, &false).is_err());
     assert!(g.try_clawback(&w.holder, &1).is_err());
 }
@@ -272,7 +372,11 @@ fn one_address_cannot_hold_two_roles() {
         Change::Limit(w.guardian.clone(), 1),
         Change::Limit(w.owner.clone(), 1),
         Change::Owner(w.guardian.clone()),
-        Change::Guardian(w.axelar.address.clone()),
+        Change::Guardians(vec![
+            &w.env,
+            Address::generate(&w.env),
+            w.axelar.address.clone(),
+        ]),
     ] {
         let id = w.gate.propose(&change);
         w.wait(WAIT);

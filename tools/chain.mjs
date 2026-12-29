@@ -92,10 +92,10 @@ export class Chain {
   }
 
   /** Signs, sends and waits. Testnet only, whatever the caller asks for. */
-  async send(keypair, operations, { force } = {}) {
+  async send(keypair, operations, { source: account = keypair.publicKey() } = {}) {
     if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
     const list = [operations].flat();
-    const source = await this.rpc.getAccount(keypair.publicKey());
+    const source = await this.rpc.getAccount(account);
     const builder = new TransactionBuilder(source, {
       fee: String(100_000 * list.length),
       networkPassphrase: this.network.passphrase,
@@ -108,6 +108,20 @@ export class Chain {
       tx = rpc.assembleTransaction(tx, simulated).build();
     }
     tx.sign(keypair);
+    const done = await this.finish(tx);
+    return {
+      hash: done.txHash,
+      value: done.returnValue ? scValToNative(done.returnValue) : undefined,
+    };
+  }
+
+  /** Sends a signed transaction and returns its hash. Testnet only. */
+  async submit(tx) {
+    return (await this.finish(tx)).txHash;
+  }
+
+  async finish(tx) {
+    if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
     let sent = await this.rpc.sendTransaction(tx);
     for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
       await pause(2000);
@@ -118,10 +132,7 @@ export class Chain {
     }
     const done = await this.rpc.pollTransaction(sent.hash, { attempts: 40 });
     if (done.status !== 'SUCCESS') throw new Refused(`${done.status}: ${this.link(sent.hash)}`);
-    return {
-      hash: sent.hash,
-      value: done.returnValue ? scValToNative(done.returnValue) : undefined,
-    };
+    return { ...done, txHash: sent.hash };
   }
 
   call(keypair, contract, name, ...args) {

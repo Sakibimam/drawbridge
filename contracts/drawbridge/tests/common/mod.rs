@@ -4,7 +4,7 @@ use soroban_sdk::{
     contract, contractclient, contractimpl, contracttype,
     testutils::{Address as _, Ledger, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
-    Address, Env,
+    vec, Address, Env,
 };
 
 pub const DAY: u64 = 86_400;
@@ -63,6 +63,8 @@ pub struct World {
     pub gate: DrawbridgeClient<'static>,
     pub owner: Address,
     pub guardian: Address,
+    /// Two more guardians, who sleep unless a test wakes them.
+    pub others: [Address; 2],
     pub axelar: FakeAxelarManagerClient<'static>,
     pub layerzero: FakeOftClient<'static>,
     pub holder: Address,
@@ -83,11 +85,19 @@ impl World {
         let asset = env.register_stellar_asset_contract_v2(Address::generate(&env));
         let token = asset.address();
         let (owner, guardian) = (Address::generate(&env), Address::generate(&env));
+        let others = [Address::generate(&env), Address::generate(&env)];
+        let axelar = env.register(FakeAxelarManager, ());
         let gate = env.register(
             Drawbridge,
-            (token.clone(), owner.clone(), guardian.clone(), DAY, WAIT),
+            (
+                token.clone(),
+                owner.clone(),
+                vec![&env, guardian.clone(), others[0].clone(), others[1].clone()],
+                DAY,
+                WAIT,
+                vec![&env, (axelar.clone(), LIMIT)],
+            ),
         );
-        let axelar = env.register(FakeAxelarManager, ());
         let layerzero = env.register(FakeOft, (gate.clone(),));
         let w = Self {
             token: TokenClient::new(&env, &token),
@@ -98,9 +108,9 @@ impl World {
             asset,
             owner,
             guardian,
+            others,
             env,
         };
-        assert_eq!(w.gate.set_limit(&axelar, &LIMIT), None);
         assert_eq!(w.gate.set_limit(&layerzero, &LIMIT), None);
         w
     }

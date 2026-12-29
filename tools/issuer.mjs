@@ -3,13 +3,17 @@
 // testnet. Ceiling described the issuer's leftovers before us:
 // https://github.com/mikemoulder/ceiling. This is our own implementation.
 import {
-  Asset, Operation, StrKey, nativeToScVal, scValToNative,
+  Asset, Contract, Operation, StrKey, nativeToScVal, scValToNative,
 } from '@stellar/stellar-sdk';
 import { arg, units } from './chain.mjs';
+import { instances } from './contracts.mjs';
+import { KNOWN } from './known.mjs';
 import { accounts, reach, whoSigns } from './signing.mjs';
 
 /** The longest life the network allows an allowance: about half a year. */
 export const LONGEST_ALLOWANCE = 3_110_400;
+const LEDGERS_PER_QUESTION = 10_000;
+const EVENTS_PER_ANSWER = 1000;
 
 export function parseAsset(text) {
   const [, code, issuer] = /^\s*([A-Za-z0-9]{1,12})[:\-\s]+(G[A-Z2-7]{55})(?:-\d)?\s*$/.exec(text ?? '') ?? [];
@@ -171,14 +175,22 @@ async function openAllowances(chain, asset, issuer) {
   ];
   const filters = [{ type: 'contract', contractIds: [contract], topics: [topic] }];
   const spenders = new Set();
-  let page = await chain.patiently(() => chain.rpc.getEvents({ startLedger, filters, limit: 1000 }));
-  for (;;) {
-    page.events.forEach((event) => spenders.add(scValToNative(event.topic[2])));
-    const { cursor } = page;
-    if (!cursor || Number(BigInt(cursor.split('-')[0]) >> 32n) >= latestLedger) break;
-    page = await chain.patiently(() => chain.rpc.getEvents({ cursor, filters, limit: 1000 }));
-    if (page.cursor === cursor) break;
+  // A server looks at 10,000 ledgers per question at most, so ask for all parts at once.
+  const parts = [];
+  for (let from = startLedger; from <= latestLedger; from += LEDGERS_PER_QUESTION) {
+    parts.push([from, Math.min(from + LEDGERS_PER_QUESTION, latestLedger + 1)]);
   }
+  await Promise.all(parts.map(async ([from, to]) => {
+    let page = await chain.patiently(() => chain.rpc.getEvents({ startLedger: from, endLedger: to, filters, limit: EVENTS_PER_ANSWER }));
+    for (;;) {
+      page.events.forEach((event) => spenders.add(scValToNative(event.topic[2])));
+      const { cursor } = page;
+      const reached = cursor ? Number(BigInt(cursor.split('-')[0]) >> 32n) : to;
+      if (page.events.length < EVENTS_PER_ANSWER && reached >= to - 1) break;
+      page = await chain.patiently(() => chain.rpc.getEvents({ cursor, filters, limit: EVENTS_PER_ANSWER }));
+      if (page.cursor === cursor) break;
+    }
+  }));
   const open = [];
   for (const spender of spenders) {
     const amount = await chain.patiently(() => chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender)));
@@ -200,26 +212,36 @@ export const leftOpen = (paths) => paths.filter((p) => p.state !== 'closed'
   && !(p.id === 'allowance' && p.state === 'unknown'));
 
 /**
- * Hands the asset to Drawbridge and locks the issuer for good.
+ * Hands the asset to Drawbridge and locks the issuer for good. `key` is a key
+ * that can sign for the issuer. If another contract is the admin today,
+ * `handOver` has to make that contract let go.
  * `report` tells what each step did. Throws if anything is left at the end.
  */
-export async function lock(chain, issuer, asset, drawbridge, report = () => {}) {
-  const address = issuer.publicKey();
-  if (asset.getIssuer() !== address) throw new Error('This key is not the issuer of that asset');
+export async function lock(chain, key, asset, drawbridge, { report = () => {}, handOver } = {}) {
+  const address = asset.getIssuer();
+  const as = { source: address };
   const contract = asset.contractId(chain.network.passphrase);
-  const { token, owner, guardian, guardians } = await chain.read(drawbridge, 'config');
+  const code = (await instances(chain, [drawbridge])).get(drawbridge)?.hash;
+  if (KNOWN[code] !== 'Drawbridge') throw new Error('That contract is not this version of Drawbridge');
+  const { token } = await chain.read(drawbridge, 'config');
   if (token !== contract) throw new Error('That Drawbridge was made for another asset');
   const before = await readIssuer(chain, asset);
-  report({ step: 'found', paths: issuerPaths(before, asset.code), owner, guardians: guardians ?? [guardian] });
+  if (!before.account?.signers.some((s) => s.key === key.publicKey())) {
+    throw new Error('This key cannot sign for the issuer of that asset');
+  }
 
   for (const { spender } of before.allowances.open) {
-    const { hash } = await chain.call(issuer, contract, 'approve',
-      arg.address(address), arg.address(spender), arg.i128(0), arg.u32(0));
-    report({ step: 'permission taken back', hash });
+    const { hash } = await chain.send(key, new Contract(contract).call('approve',
+      arg.address(address), arg.address(spender), arg.i128(0), arg.u32(0)), as);
+    report({ step: 'Spending permission taken back', hash });
   }
-  if (await chain.read(contract, 'admin') !== drawbridge) {
-    const { hash } = await chain.call(issuer, contract, 'set_admin', arg.address(drawbridge));
-    report({ step: 'Drawbridge is the admin', hash });
+  const admin = await chain.read(contract, 'admin');
+  if (admin !== drawbridge) {
+    if (admin !== address && !handOver) throw new Error(`${short(admin)} is the admin of the token contract. It has to hand that over first`);
+    const { hash } = admin === address
+      ? await chain.send(key, new Contract(contract).call('set_admin', arg.address(drawbridge)), as)
+      : await handOver();
+    report({ step: 'Drawbridge is the only admin', hash });
   }
 
   // One transaction, so there is no moment in which half of it is done.
@@ -232,22 +254,21 @@ export async function lock(chain, issuer, asset, drawbridge, report = () => {}) 
       price: o.price,
       offerId: o.id,
     })),
-    ...signers.filter((s) => s.key !== address).map(({ key, type }) => Operation.setOptions({
-      signer: { ...signerOf(key, type), weight: 0 },
+    ...signers.filter((s) => s.key !== address).map(({ key: signer, type }) => Operation.setOptions({
+      signer: { ...signerOf(signer, type), weight: 0 },
     })),
     Operation.setOptions({
       masterWeight: 0, lowThreshold: 1, medThreshold: 1, highThreshold: 1,
     }),
   ];
   if (operations.length > 100) throw new Error('Too many offers for one transaction. Cancel some first');
-  const { hash } = await chain.send(issuer, operations);
-  report({ step: 'issuer locked', hash });
+  const { hash } = await chain.send(key, operations, as);
+  report({ step: 'Issuer locked, sales and extra keys removed', hash });
 
   const after = issuerPaths(await readIssuer(chain, asset), asset.code);
   const left = leftOpen(after);
   if (left.length) throw new Error(`Something can still print:\n${left.map((p) => `${p.name}: ${p.text}`).join('\n')}`);
   if (await chain.read(contract, 'admin') !== drawbridge) throw new Error('Drawbridge is not the admin');
-  report({ step: 'checked again', paths: after });
   return { hash, before, after };
 }
 

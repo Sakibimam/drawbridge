@@ -1,5 +1,5 @@
 use crate::meter::Meter;
-use soroban_sdk::{contracterror, contractevent, contracttype, Address};
+use soroban_sdk::{contracterror, contractevent, contracttype, Address, Vec};
 
 /// Numbered from 201, because errors of the asset contract (1 and up) reach the
 /// caller unchanged.
@@ -12,7 +12,7 @@ pub enum Error {
     BadConfig = 202,
     BadAmount = 203,
     NotABridge = 204,
-    /// The caller is neither the owner nor the guardian.
+    /// The caller is neither the owner nor a guardian.
     NotInCharge = 205,
     /// One address may hold only one role.
     RoleConflict = 206,
@@ -26,8 +26,13 @@ pub enum Error {
     /// Limit 0. Nothing held for this bridge can be released.
     BridgeClosed = 212,
     Expired = 213,
-    /// The bridge was cut or closed after this raise was proposed.
+    /// The bridge was cut or closed after this was proposed or approved.
     Outdated = 214,
+    /// The owner or enough guardians objected to it.
+    Stopped = 215,
+    /// This mint was created already.
+    Released = 216,
+    TooManyBridges = 217,
 }
 
 #[contracttype]
@@ -36,8 +41,8 @@ pub struct Config {
     pub token: Address,
     /// Runs the asset: limits, approvals, freeze and clawback.
     pub owner: Address,
-    /// Can only stop things. Cannot create, raise or approve anything.
-    pub guardian: Address,
+    /// Each of them can stop things alone. None can create, raise or approve.
+    pub guardians: Vec<Address>,
     /// Length of every limit's window in seconds. Can never change.
     pub window: u64,
     /// How long anything risky waits in public. Can never change.
@@ -48,7 +53,9 @@ pub struct Config {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lane {
     pub meter: Meter,
-    /// Goes up when the limit is cut, which voids raises proposed before.
+    /// Counts seven windows, so that a slow theft is noticed. See `WEEK`.
+    pub week: Meter,
+    /// Goes up when the limit is cut, which voids raises and approvals before.
     pub cuts: u32,
 }
 
@@ -67,9 +74,34 @@ pub struct Hold {
     pub to: Address,
     pub amount: i128,
     pub ready_at: u64,
-    /// The owner let it pass the limit. Still has to wait until `ready_at`.
-    pub approved: bool,
-    pub cancelled: bool,
+    pub state: State,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Nobody decided anything. It passes when it fits the limit.
+    Waiting,
+    /// The owner let it pass the limit. Holds `Lane::cuts` of that moment, so
+    /// closing the bridge voids the approval.
+    Approved(u32),
+    Cancelled,
+    Released,
+}
+
+/// What the person who waits for a held mint wants to know.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outlook {
+    /// Can be released from this time on. For a mint that waits for room this
+    /// is the earliest time, because newer mints use the same limit.
+    From(u64),
+    /// Larger than the limit. Only the owner can let it pass.
+    NeedsOwner,
+    /// The bridge is paused. The owner can approve it or open the bridge.
+    Paused,
+    Cancelled,
+    Released,
 }
 
 #[contracttype]
@@ -78,7 +110,8 @@ pub enum Change {
     /// Adds a bridge or raises its limit.
     Limit(Address, i128),
     Owner(Address),
-    Guardian(Address),
+    /// Replaces all guardians.
+    Guardians(Vec<Address>),
     /// Gives the asset's admin role to another address. Ends all protection.
     HandOver(Address),
 }
@@ -154,11 +187,12 @@ pub struct Proposed {
     pub ready_at: u64,
 }
 
+/// `by` is against this proposal and all proposals before it.
 #[contractevent]
-pub struct ProposalCancelled {
+pub struct Objected {
     #[topic]
-    pub id: u32,
     pub by: Address,
+    pub up_to: u32,
 }
 
 #[contractevent]

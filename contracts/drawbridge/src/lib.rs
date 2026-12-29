@@ -10,8 +10,10 @@
 //! 3. **A held mint can never beat the limit by waiting.** Without the owner's
 //!    approval it is released only when it fits. If everybody sleeps, a hacked
 //!    bridge gets its limit per window and no more.
-//! 4. **Stopping is instant, allowing waits.** The guardian can stop anything
+//! 4. **Stopping is instant, allowing waits.** Each guardian can stop anything
 //!    that waits, and can create nothing.
+//! 5. **Cancelling a mint pauses its bridge.** Nobody forges just one message.
+//!    What still arrives is held, so no honest transfer is lost.
 //!
 //! The issuer's classic account can mint without asking any contract, so it has
 //! to be locked. A contract cannot check that. `npm run lock` does.
@@ -26,7 +28,7 @@ pub use types::*;
 use soroban_sdk::{
     contract, contractimpl, contracttype,
     token::{StellarAssetClient, TokenClient},
-    Address, Env, Executable, String,
+    Address, Env, Executable, String, Vec,
 };
 
 const DAY: u64 = 86_400;
@@ -35,10 +37,22 @@ const MAX_WAIT: u64 = 30 * DAY;
 const GRACE: u64 = 7 * DAY;
 /// About 30 days of ledgers. Entries that expire are archived, not lost.
 const KEEP: u32 = 518_400;
+/// A bridge may use its limit this many times in any seven windows. A thief who
+/// stays just under the limit runs into holds within days, and holds are loud.
+const WEEK: i128 = 3;
+const MAX_GUARDIANS: u32 = 9;
+/// Every bridge can be listed in one call.
+const MAX_BRIDGES: u32 = 20;
 
 #[contracttype]
 enum Key {
     Config,
+    Bridges,
+    /// Proposals up to this one are dead, because the owner withdrew them or the
+    /// guardians changed.
+    Void,
+    /// The last proposal that this guardian is against, and all before it.
+    Objected(Address),
     Holds,
     Proposals,
     Lane(Address),
@@ -51,13 +65,15 @@ pub struct Drawbridge;
 
 #[contractimpl]
 impl Drawbridge {
+    /// `bridges` lists each bridge with its limit per window.
     pub fn __constructor(
         env: Env,
         token: Address,
         owner: Address,
-        guardian: Address,
+        guardians: Vec<Address>,
         window: u64,
         wait: u64,
+        bridges: Vec<(Address, i128)>,
     ) -> Result<(), Error> {
         // Only the network's own asset code is accepted, so the token cannot
         // call back or lie. The native asset has that code but no admin.
@@ -74,17 +90,20 @@ impl Drawbridge {
         {
             return Err(Error::BadConfig);
         }
-        if owner == guardian {
-            return Err(Error::RoleConflict);
-        }
-        let config = Config {
+        let mut config = Config {
             token,
             owner,
-            guardian,
+            guardians: Vec::new(&env),
             window,
             wait,
         };
-        env.storage().instance().set(&Key::Config, &config);
+        appoint(&env, &mut config, guardians)?;
+        for (bridge, limit) in bridges {
+            if limit < 0 {
+                return Err(Error::BadAmount);
+            }
+            raise(&env, &config, bridge, limit)?;
+        }
         Ok(())
     }
 
@@ -110,57 +129,62 @@ impl Drawbridge {
 
     /// Creates a held mint once it may pass. Anyone may call it.
     pub fn release(env: Env, id: u32) -> Result<(), Error> {
-        let hold = hold(&env, id)?;
-        if hold.cancelled {
-            return Err(Error::Cancelled);
-        }
-        if env.ledger().timestamp() < hold.ready_at {
-            return Err(Error::TooEarly);
-        }
+        let mut hold = hold(&env, id)?;
+        let now = env.ledger().timestamp();
         let config = config(&env);
         let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
-        if lane.meter.limit == 0 {
-            return Err(Error::BridgeClosed);
-        }
-        if !hold.approved {
-            let now = env.ledger().timestamp();
-            if !lane.meter.charge(now, config.window, hold.amount) {
-                return Err(Error::OverLimit);
+        match hold.state {
+            State::Cancelled => return Err(Error::Cancelled),
+            State::Released => return Err(Error::Released),
+            State::Approved(cuts) if cuts != lane.cuts => return Err(Error::Outdated),
+            _ if now < hold.ready_at => return Err(Error::TooEarly),
+            State::Approved(_) => {}
+            State::Waiting => {
+                if lane.meter.limit == 0 {
+                    return Err(Error::BridgeClosed);
+                }
+                if !lane.charge(now, config.window, hold.amount) {
+                    return Err(Error::OverLimit);
+                }
+                write(&env, &Key::Lane(hold.bridge.clone()), &lane);
             }
-            write(&env, &Key::Lane(hold.bridge.clone()), &lane);
         }
-        env.storage().persistent().remove(&Key::Hold(id));
+        hold.state = State::Released;
+        write(&env, &Key::Hold(id), &hold);
         Released { id }.publish(&env);
         create(&env, &config, hold.bridge, hold.to, hold.amount);
         Ok(())
     }
 
     /// Lets one held mint pass the limit, after a full wait from now, so that
-    /// the guardian always has time to object.
+    /// the guardians always have time to object. Also works while the bridge is
+    /// paused, so honest transfers need not wait for it.
     pub fn approve(env: Env, id: u32) -> Result<u64, Error> {
-        let config = config(&env);
-        config.owner.require_auth();
-        let mut hold = hold(&env, id)?;
-        if hold.cancelled {
+        let mut hold = owned(&env, id)?;
+        if hold.state == State::Cancelled {
             return Err(Error::Cancelled);
         }
-        hold.approved = true;
-        hold.ready_at = env.ledger().timestamp() + config.wait;
-        write(&env, &Key::Hold(id), &hold);
-        Approved {
-            id,
-            ready_at: hold.ready_at,
-        }
-        .publish(&env);
-        Ok(hold.ready_at)
+        hold.state = State::Approved(cuts(&env, &hold.bridge));
+        let ready_at = wait_again(&env, id, hold);
+        Approved { id, ready_at }.publish(&env);
+        Ok(ready_at)
     }
 
-    /// Stops one held mint. The owner or the guardian can do it.
+    /// Stops one held mint for good and pauses its bridge. The owner or any
+    /// guardian can do it.
     pub fn cancel(env: Env, by: Address, id: u32) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
         let mut hold = hold(&env, id)?;
-        hold.cancelled = true;
-        hold.approved = false;
+        if hold.state == State::Released {
+            return Err(Error::Released);
+        }
+        let lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
+        // A bridge that is paused already keeps its approvals, so that forged
+        // mints can be cancelled one by one next to approved honest ones.
+        if lane.meter.limit > 0 {
+            cut(&env, hold.bridge.clone(), lane, 0);
+        }
+        hold.state = State::Cancelled;
         write(&env, &Key::Hold(id), &hold);
         HoldCancelled { id, by }.publish(&env);
         Ok(())
@@ -168,24 +192,17 @@ impl Drawbridge {
 
     /// Undoes a cancel that hit an honest transfer. The wait starts again.
     pub fn reopen(env: Env, id: u32) -> Result<(), Error> {
-        let config = config(&env);
-        config.owner.require_auth();
-        let mut hold = hold(&env, id)?;
-        hold.cancelled = false;
-        hold.approved = false;
-        hold.ready_at = env.ledger().timestamp() + config.wait;
-        write(&env, &Key::Hold(id), &hold);
-        Reopened {
-            id,
-            ready_at: hold.ready_at,
-        }
-        .publish(&env);
+        let mut hold = owned(&env, id)?;
+        hold.state = State::Waiting;
+        let ready_at = wait_again(&env, id, hold);
+        Reopened { id, ready_at }.publish(&env);
         Ok(())
     }
 
     // ---- Settings -----------------------------------------------------------
 
-    /// Shuts one bridge at once: new mints are held and held ones stay held.
+    /// Pauses one bridge at once. New mints are held, held ones stay held, and
+    /// approvals and raises that wait are void.
     pub fn close(env: Env, by: Address, bridge: Address) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
         let lane = lane(&env, &bridge).ok_or(Error::NotABridge)?;
@@ -216,7 +233,7 @@ impl Drawbridge {
         propose(&env, &config, Change::Limit(bridge, limit)).map(Some)
     }
 
-    /// Queues a change of owner or guardian, or handing the asset over.
+    /// Queues a change of owner or guardians, or handing the asset over.
     pub fn propose(env: Env, change: Change) -> Result<u32, Error> {
         let config = config(&env);
         config.owner.require_auth();
@@ -236,6 +253,9 @@ impl Drawbridge {
             return Err(Error::Expired);
         }
         let mut config = config(&env);
+        if stopped(&env, &config, id, &proposal.change) {
+            return Err(Error::Stopped);
+        }
         match proposal.change {
             Change::Limit(bridge, limit) => {
                 if cuts(&env, &bridge) != proposal.cuts {
@@ -249,10 +269,10 @@ impl Drawbridge {
                 config.owner = address;
                 env.storage().instance().set(&Key::Config, &config);
             }
-            Change::Guardian(address) => {
-                require_free(&env, &config, &address)?;
-                config.guardian = address;
-                env.storage().instance().set(&Key::Config, &config);
+            Change::Guardians(guardians) => {
+                appoint(&env, &mut config, guardians)?;
+                // The new guardians get a full wait to look at everything.
+                void(&env, count(&env, &Key::Proposals));
             }
             Change::HandOver(address) => asset(&env, &config).set_admin(&address),
         }
@@ -261,14 +281,22 @@ impl Drawbridge {
         Ok(())
     }
 
-    pub fn cancel_proposal(env: Env, by: Address, id: u32) -> Result<(), Error> {
+    /// Says no to a proposal and to all proposals before it, so a flood of them
+    /// needs one answer. The owner's no and any guardian's no are enough, with
+    /// one exception: replacing the guardians is stopped only by most of them.
+    /// Otherwise a stolen guardian key could keep its place for ever.
+    pub fn object(env: Env, by: Address, up_to: u32) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
-        let key = Key::Proposal(id);
-        if !env.storage().persistent().has(&key) {
+        if up_to == 0 || up_to > count(&env, &Key::Proposals) {
             return Err(Error::NoSuchProposal);
         }
-        env.storage().persistent().remove(&key);
-        ProposalCancelled { id, by }.publish(&env);
+        if by == config(&env).owner {
+            void(&env, up_to);
+        } else {
+            let key = Key::Objected(by.clone());
+            write(&env, &key, &read(&env, &key).unwrap_or(0).max(up_to));
+        }
+        Objected { by, up_to }.publish(&env);
         Ok(())
     }
 
@@ -298,18 +326,36 @@ impl Drawbridge {
         in_control(&env, &config(&env))
     }
 
+    /// Every bridge that ever had a limit, so nothing that can mint is hidden.
+    pub fn bridges(env: Env) -> Vec<Address> {
+        bridges(&env)
+    }
+
     pub fn room(env: Env, bridge: Address) -> Option<Room> {
-        let meter = lane(&env, &bridge)?.meter;
+        let lane = lane(&env, &bridge)?;
         let window = config(&env).window;
         let now = env.ledger().timestamp();
-        let mut free = meter.clone();
-        // Measured against the largest limit, `room` shows what was used even
-        // after a cut below it.
-        free.limit = i128::MAX;
         Some(Room {
-            limit: meter.limit,
-            used: i128::MAX - free.room(now, window),
-            room: meter.room(now, window),
+            limit: lane.meter.limit,
+            used: lane.meter.used(now, window),
+            room: lane.room(now, window),
+        })
+    }
+
+    /// When a held mint can arrive, or what it is waiting for.
+    pub fn outlook(env: Env, id: u32) -> Option<Outlook> {
+        let hold: Hold = read(&env, &Key::Hold(id))?;
+        let lane = lane(&env, &hold.bridge)?;
+        let now = env.ledger().timestamp();
+        Some(match hold.state {
+            State::Cancelled => Outlook::Cancelled,
+            State::Released => Outlook::Released,
+            State::Approved(cuts) if cuts == lane.cuts => Outlook::From(hold.ready_at),
+            _ if lane.meter.limit == 0 => Outlook::Paused,
+            _ => match lane.fits_at(now.max(hold.ready_at), config(&env).window, hold.amount) {
+                Some(at) => Outlook::From(at),
+                None => Outlook::NeedsOwner,
+            },
         })
     }
 
@@ -319,11 +365,18 @@ impl Drawbridge {
 
     /// How many mints were ever held. Ids run from 1 to this.
     pub fn held_count(env: Env) -> u32 {
-        env.storage().instance().get(&Key::Holds).unwrap_or(0)
+        count(&env, &Key::Holds)
     }
 
+    /// `None` if it was applied or stopped.
     pub fn proposal(env: Env, id: u32) -> Option<Proposal> {
-        read(&env, &Key::Proposal(id))
+        let proposal: Proposal = read(&env, &Key::Proposal(id))?;
+        (!stopped(&env, &config(&env), id, &proposal.change)).then_some(proposal)
+    }
+
+    /// How many proposals were ever made. Ids run from 1 to this.
+    pub fn proposal_count(env: Env) -> u32 {
+        count(&env, &Key::Proposals)
     }
 
     // Bridges read these from the token address they are given.
@@ -351,7 +404,7 @@ fn bridge_mint(env: &Env, bridge: Address, to: Address, amount: i128) -> Result<
     let mut lane = lane(env, &bridge).ok_or(Error::NotABridge)?;
     let config = config(env);
     let now = env.ledger().timestamp();
-    if lane.meter.charge(now, config.window, amount) {
+    if lane.charge(now, config.window, amount) {
         write(env, &Key::Lane(bridge.clone()), &lane);
         create(env, &config, bridge, to, amount);
         return Ok(());
@@ -363,8 +416,7 @@ fn bridge_mint(env: &Env, bridge: Address, to: Address, amount: i128) -> Result<
         to: to.clone(),
         amount,
         ready_at,
-        approved: false,
-        cancelled: false,
+        state: State::Waiting,
     };
     write(env, &Key::Hold(id), &hold);
     Held {
@@ -384,10 +436,60 @@ fn create(env: &Env, config: &Config, bridge: Address, to: Address, amount: i128
     Minted { bridge, to, amount }.publish(env);
 }
 
+/// A held mint, for the owner. A mint that was created cannot change any more.
+fn owned(env: &Env, id: u32) -> Result<Hold, Error> {
+    config(env).owner.require_auth();
+    let hold = hold(env, id)?;
+    if hold.state == State::Released {
+        return Err(Error::Released);
+    }
+    Ok(hold)
+}
+
+fn wait_again(env: &Env, id: u32, mut hold: Hold) -> u64 {
+    hold.ready_at = env.ledger().timestamp() + config(env).wait;
+    write(env, &Key::Hold(id), &hold);
+    hold.ready_at
+}
+
 // ---- Limits -----------------------------------------------------------------
 
+impl Lane {
+    fn new(env: &Env) -> Self {
+        Self {
+            meter: Meter::new(env, 0),
+            week: Meter::new(env, 0),
+            cuts: 0,
+        }
+    }
+
+    fn set(&mut self, limit: i128) {
+        self.meter.limit = limit;
+        self.week.limit = limit.saturating_mul(WEEK);
+    }
+
+    fn room(&self, now: u64, window: u64) -> i128 {
+        let week = self.week.room(now, 7 * window);
+        self.meter.room(now, window).min(week)
+    }
+
+    fn charge(&mut self, now: u64, window: u64, amount: i128) -> bool {
+        amount <= self.room(now, window)
+            && self.meter.charge(now, window, amount)
+            && self.week.charge(now, 7 * window, amount)
+    }
+
+    /// Room only grows while nothing is charged, so both limits allow it from
+    /// the later of the two moments on.
+    fn fits_at(&self, now: u64, window: u64, amount: i128) -> Option<u64> {
+        let day = self.meter.fits_at(now, window, amount)?;
+        let week = self.week.fits_at(now, 7 * window, amount)?;
+        Some(day.max(week))
+    }
+}
+
 fn cut(env: &Env, bridge: Address, mut lane: Lane, limit: i128) {
-    lane.meter.limit = limit;
+    lane.set(limit);
     lane.cuts += 1;
     write(env, &Key::Lane(bridge.clone()), &lane);
     LimitSet { bridge, limit }.publish(env);
@@ -395,14 +497,22 @@ fn cut(env: &Env, bridge: Address, mut lane: Lane, limit: i128) {
 
 /// Keeps what was already used, so a raise never refills the limit.
 fn raise(env: &Env, config: &Config, bridge: Address, limit: i128) -> Result<(), Error> {
-    if bridge == config.owner || bridge == config.guardian {
+    if bridge == config.owner || config.guardians.contains(&bridge) {
         return Err(Error::RoleConflict);
     }
-    let mut lane = lane(env, &bridge).unwrap_or(Lane {
-        meter: Meter::new(env, 0),
-        cuts: 0,
-    });
-    lane.meter.limit = limit;
+    let mut lane = match lane(env, &bridge) {
+        Some(lane) => lane,
+        None => {
+            let mut bridges = bridges(env);
+            if bridges.len() == MAX_BRIDGES {
+                return Err(Error::TooManyBridges);
+            }
+            bridges.push_back(bridge.clone());
+            env.storage().instance().set(&Key::Bridges, &bridges);
+            Lane::new(env)
+        }
+    };
+    lane.set(limit);
     write(env, &Key::Lane(bridge.clone()), &lane);
     LimitSet { bridge, limit }.publish(env);
     Ok(())
@@ -437,7 +547,7 @@ fn propose(env: &Env, config: &Config, change: Change) -> Result<u32, Error> {
 fn require_in_charge(env: &Env, by: &Address) -> Result<(), Error> {
     by.require_auth();
     let config = config(env);
-    if *by == config.owner || *by == config.guardian {
+    if *by == config.owner || config.guardians.contains(by) {
         Ok(())
     } else {
         Err(Error::NotInCharge)
@@ -446,11 +556,46 @@ fn require_in_charge(env: &Env, by: &Address) -> Result<(), Error> {
 
 /// Roles only limit each other while different addresses hold them.
 fn require_free(env: &Env, config: &Config, address: &Address) -> Result<(), Error> {
-    if *address == config.owner || *address == config.guardian || lane(env, address).is_some() {
+    if *address == config.owner
+        || config.guardians.contains(address)
+        || lane(env, address).is_some()
+    {
         Err(Error::RoleConflict)
     } else {
         Ok(())
     }
+}
+
+/// At least two, so that one stolen or lost key is never the only one.
+fn appoint(env: &Env, config: &mut Config, guardians: Vec<Address>) -> Result<(), Error> {
+    if guardians.len() < 2 || guardians.len() > MAX_GUARDIANS {
+        return Err(Error::BadConfig);
+    }
+    config.guardians = Vec::new(env);
+    for guardian in guardians {
+        require_free(env, config, &guardian)?;
+        config.guardians.push_back(guardian);
+    }
+    env.storage().instance().set(&Key::Config, config);
+    Ok(())
+}
+
+fn stopped(env: &Env, config: &Config, id: u32, change: &Change) -> bool {
+    let against = config
+        .guardians
+        .iter()
+        .filter(|g| read::<u32>(env, &Key::Objected(g.clone())).is_some_and(|up_to| up_to >= id))
+        .count() as u32;
+    let enough = match change {
+        Change::Guardians(_) => config.guardians.len() / 2 + 1,
+        _ => 1,
+    };
+    id <= count(env, &Key::Void) || against >= enough
+}
+
+fn void(env: &Env, up_to: u32) {
+    let up_to = up_to.max(count(env, &Key::Void));
+    env.storage().instance().set(&Key::Void, &up_to);
 }
 
 fn in_control(env: &Env, config: &Config) -> bool {
@@ -480,8 +625,17 @@ fn hold(env: &Env, id: u32) -> Result<Hold, Error> {
     read(env, &Key::Hold(id)).ok_or(Error::NoSuchHold)
 }
 
+fn bridges(env: &Env) -> Vec<Address> {
+    let stored = env.storage().instance().get(&Key::Bridges);
+    stored.unwrap_or_else(|| Vec::new(env))
+}
+
+fn count(env: &Env, key: &Key) -> u32 {
+    env.storage().instance().get(key).unwrap_or(0)
+}
+
 fn next(env: &Env, key: &Key) -> u32 {
-    let id = env.storage().instance().get(key).unwrap_or(0u32) + 1;
+    let id = count(env, key) + 1;
     env.storage().instance().set(key, &id);
     id
 }
