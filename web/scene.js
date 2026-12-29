@@ -1,8 +1,8 @@
 // One bascule bridge, drawn once and used for both tokens. CSS moves the parts.
 export const scene = `
-<svg viewBox="0 0 360 132" aria-hidden="true">
+<svg viewBox="0 0 360 122" aria-hidden="true">
   <rect class="water" y="104" width="360" height="28"/>
-  <path class="ripple" d="M14 116h34M92 122h22M232 115h30M300 124h40M170 120h26"/>
+  <path class="ripple" d="M14 116h34M88 114h22M200 117h24M300 115h40M160 111h26"/>
   <path class="pier" d="M118 82h22v50h-22zM240 82h22v50h-22z"/>
   <path class="road" d="M0 74h140v9H0zM240 74h120v9H240z"/>
   <g class="leaf">

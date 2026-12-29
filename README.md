@@ -31,12 +31,12 @@ This only reads testnet. It compares the deployed code with `artifacts/`, checks
 
 | What happened on testnet | Transaction |
 |---|---|
-| The issuer's own key mints 1 SAFE by itself, before the lock | [c8ef094c…](https://stellar.expert/explorer/testnet/tx/c8ef094c183f783b10ea848aaea8fb53d7cb811e1147d69585deeaeed9365617) |
-| The issuer is locked | [374b35af…](https://stellar.expert/explorer/testnet/tx/374b35af8c69427c30b19d2641cacce37d6023fe4d99c4cffb0a425cdb150594) |
-| 5 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/6815ea12974e0ecdaddd18bcf801f1bd0a493843833074a2ca4139c90e9b2e02), under the limit: minted | [2feb13ca…](https://stellar.expert/explorer/testnet/tx/2feb13ca166a69f6b18182b32c474cc2113c2fd0b8c8eae1b8a243e08608bc70) |
-| 150 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/d69700104dfc312115364e204a0a0d1e3b16c0c3c6ea0f4d7728a41538124732), over the limit of 100: held, and Axelar's transaction still succeeds | [27a26cbd…](https://stellar.expert/explorer/testnet/tx/27a26cbd2e578070707b6a85517e88373107e8070b71d15bbd697d6f22b30218) |
+| The issuer's own key mints 1 SAFE by itself, before the lock | [ef5f2238…](https://stellar.expert/explorer/testnet/tx/ef5f22385e5bddfc42d43502bf676c0029231c937bcd9eed6baa572bcee66231) |
+| The issuer is locked | [270ff4de…](https://stellar.expert/explorer/testnet/tx/270ff4de4c00ecafc23b5db96df4deba61b2dd516ce9d08a3ec54eb4f6779e38) |
+| 5 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/51e15917b6c9b15cd42689740da3b3a1a5fbb23d406b075cc54c1d01e5a30637), under the limit: minted | [d2726528…](https://stellar.expert/explorer/testnet/tx/d2726528ed80291dfe67606fa5f086258953fcbf4f0fdb12209251642b93f4bd) |
+| 150 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/2d67abc23dd984f04bdee7d9387afc31a5f8ef6bae9e0f3cf8314a121312370c), over the limit of 100: held, and Axelar's transaction still succeeds | [2542d307…](https://stellar.expert/explorer/testnet/tx/2542d307983204744cb18f5feafbe437c6dd88898025806063108dbb0aa06ff6) |
 
-Drawbridge on testnet: [`CD7SELTHPZLTKDAOQYQX7EEQZDG7QI4DQTTHUYE3KOHZS7PZFIHY3XM2`](https://stellar.expert/explorer/testnet/contract/CD7SELTHPZLTKDAOQYQX7EEQZDG7QI4DQTTHUYE3KOHZS7PZFIHY3XM2). All other addresses are in [`deployments/testnet.json`](deployments/testnet.json).
+Drawbridge on testnet: [`CBDJ5DAYQSTR6KR667ZK5WH6DK7IW2NZIOOWX267TFIQJUBAVUF5GDPN`](https://stellar.expert/explorer/testnet/contract/CBDJ5DAYQSTR6KR667ZK5WH6DK7IW2NZIOOWX267TFIQJUBAVUF5GDPN). All other addresses are in [`deployments/testnet.json`](deployments/testnet.json).
 
 ## How it works
 
@@ -104,5 +104,7 @@ npm run test:lock        # the lock against real traps on testnet, about a minut
 npm run build:contracts  # needs the target wasm32v1-none
 npm run deploy:demo      # your own copy of the demo, about 4 minutes
 ```
+
+Building again gives the same bytes as `artifacts/` in a second folder on our machine.
 
 License: [Apache-2.0](LICENSE)
