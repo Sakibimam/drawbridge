@@ -16,6 +16,8 @@ const list = $('#trial-doors');
 const move = scene($('#scene'));
 let world;
 let hold;
+/** What the thief had when the doors were closed. */
+let before = 0n;
 
 const say = (text) => { $('#say').textContent = text; };
 const receipt = (text, hash) => {
@@ -41,7 +43,7 @@ function offer(label, action) {
 }
 
 async function count() {
-  $('#loot').textContent = `${units(await held(chain, world))} MYCOIN`;
+  $('#loot').textContent = `${units(await held(chain, world) - before)} MYCOIN`;
 }
 
 /** Each theft and the door that it goes through. */
@@ -74,6 +76,8 @@ async function show(result) {
 async function begin() {
   world = undefined;
   hold = undefined;
+  before = 0n;
+  $('#loot-name').textContent = 'The thief has';
   $('#receipts').replaceChildren();
   $('#trial-verdict').textContent = '';
   list.replaceChildren();
@@ -116,7 +120,11 @@ async function close() {
     if (hash) receipt(step, hash);
   });
   await show(result);
+  stage.classList.remove('robbed');
   stage.classList.add('fixed');
+  before = await held(chain, world);
+  $('#loot-name').textContent = 'Printed since you closed the doors';
+  await count();
   move();
   say('Closed and checked again. The bridge still works, up to 1,000 a day. Now try the same thefts.');
   offer('Try the same thefts again', rob);

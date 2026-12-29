@@ -124,7 +124,7 @@ function offerAndAllowance(offers, allowances, code) {
 
 const price = ({ n, d }) => {
   const value = Number(n) / Number(d);
-  return value >= 0.001 ? String(Number(value.toPrecision(4))) : value.toExponential(1);
+  return value >= 0.001 ? String(Number(value.toPrecision(4))) : value.toFixed(12).replace(/(\.0*[1-9]{1,3}).*$/, '$1');
 };
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);

@@ -109,9 +109,9 @@ summary { font-weight: 700; cursor: pointer; padding: 0.4rem 0; }
 .truck.drive { transition: transform 1.6s cubic-bezier(0.35, 0, 0.3, 1); }
 .waiting .truck, .held .truck { transform: translateX(8px); }
 .crossed .truck { transform: translateX(264px); }
-.held .leaf { transform: rotate(47deg); }
-.held .bar { transform: none !important; }
-.held .lamp { fill: var(--forged); }
+.held .leaf, .back .leaf { transform: rotate(47deg); }
+.held .bar, .back .bar { transform: none !important; }
+.held .lamp, .back .lamp { fill: var(--forged); }
 
 .desk { padding: 0.9rem 0 0.2rem; }
 #say, #axelar-say { line-height: 1.4; max-width: 52ch; }

@@ -251,7 +251,7 @@ async function drawbridge(me) {
     id: 'new-minter',
     name: 'Adding another minter',
     state: 'delayed',
-    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait)} in public, and any of ${config.guardians.length} guardians can stop it.`,
+    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait).replace(/^(?=[a-z])/, 'one ')} in public, and any of ${config.guardians.length} guardians can stop it.`,
     who: config.owner,
   }];
 }
