@@ -376,6 +376,7 @@ async function awake(chain, guardians) {
 }
 
 const MOST_HOLDS = 4000;
+const MOST_MISSING = 100;
 const clock = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What the owner has started already: approved mints and proposed changes. */
@@ -397,7 +398,13 @@ async function waiting({ chain, id, instance, ctx }) {
     paths.push({ id: 'proposal', name: 'Older changes that the owner proposed', state: 'unknown', text: `We only read the last ${MOST_HOLDS} of ${proposed}. One of the others may hand over the asset.` });
   }
   const approved = stored.filter((hold) => hold.state[0] === 'Approved');
-  const alive = changes.filter((change) => change.expires_at >= now);
+  // One that is missing was applied, or the server left it out. The contract knows.
+  const there = new Set(changes.map((change) => change.number));
+  const missing = Array.from({ length: Math.min(proposed, MOST_HOLDS) }, (_, i) => proposals - i).filter((number) => !there.has(number));
+  if (missing.length > MOST_MISSING) {
+    paths.push({ id: 'proposal', name: 'Older changes that the owner proposed', state: 'unknown', text: `The server did not show ${missing.length} of them. Most were probably applied, but one may hand over the asset.` });
+  }
+  const alive = [...changes.filter((change) => change.expires_at >= now), ...missing.slice(0, MOST_MISSING).map((number) => ({ number }))];
   await Promise.all([
     ...approved.map(async ({ number, amount, to }) => {
       const [state, from] = await ask(chain, id, 'outlook', arg.u32(number)) ?? [];

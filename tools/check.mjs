@@ -47,9 +47,9 @@ async function checkContract(chain, id) {
  * answer some token questions too, and would hide what the issuer can do.
  */
 async function tokenBehind(chain, id, instance) {
+  // Code that we do not know can be a token itself and name another one to look safe.
+  if (!KNOWN[instance.hash]) return undefined;
   const { functions } = await interfaceOf(chain, id, instance.hash);
-  // A token that names another token is still a token.
-  if (!KNOWN[instance.hash] && functions.has('decimals') && functions.has('balance')) return undefined;
   const real = functions.has('in_control') ? (await ask(chain, id, 'config'))?.token
     : functions.has('underlying_sac') ? await ask(chain, id, 'underlying_sac')
       : functions.has('lz_receive') && functions.has('token') ? await ask(chain, id, 'token') : undefined;
@@ -61,7 +61,7 @@ export const plainName = (text) => String(text ?? '').replace(/[^\p{L}\p{N}\p{S}
 
 async function checkToken(chain, id) {
   const [code, decimals, total] = await Promise.all(['symbol', 'decimals', 'total_supply'].map((f) => ask(chain, id, f)));
-  if (decimals === undefined) throw new Error('That contract is not a token');
+  if (decimals === undefined) throw new Error('That contract is not a token. Paste the token itself');
   // A contract can answer anything here, also things that would break the page.
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 38) throw new Error('That contract gives an impossible number of decimals');
   const supply = typeof total === 'bigint' && total >= 0n ? total : undefined;

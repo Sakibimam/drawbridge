@@ -39,6 +39,8 @@ const expected = {
   'hidden-lane': { unknown: ['bridge-rules', 'minter', ...LOCKED] },
   'somebody-lifts-the-limit': { open: ['bridge-rules', 'minter'], unknown: LOCKED },
   'drawbridge-of-unknown-origin': { unknown: ['minter', 'new-minter'] },
+  // It is a bridge of the token that it names, and it hides that it is a token.
+  'token-behind-a-token': { unknown: ['admin'] },
   'token-that-names-a-token': { unknown: ['admin'] },
   'points-at-another-token': { unknown: ['admin'] },
   // Its new code hides behind a function with a harmless name.
