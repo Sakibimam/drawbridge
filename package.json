@@ -2,7 +2,14 @@
   "name": "drawbridge",
   "version": "0.1.0",
   "private": true,
-  "description": "The safety lock between a bridge and a Stellar token",
+  "description": "Finds every way to mint a Stellar asset, closes the unsafe ones and puts bridges behind enforced limits",
+  "author": "Sakib Imam",
+  "homepage": "https://github.com/Sakibimam/drawbridge",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sakibimam/drawbridge.git"
+  },
+  "keywords": ["stellar", "soroban", "bridge", "security", "stablecoin"],
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

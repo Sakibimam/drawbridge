@@ -1,6 +1,5 @@
-//! Months of random mints, releases, cuts and raises. A fresh attacker wrote this
-//! to break the limits. It checks them by their plain definition, without using
-//! any code of the contract.
+//! Months of random mints, releases, cuts and raises. The limits are checked by
+//! their plain definition, without using any code of the contract.
 mod common;
 use common::*;
 use drawbridge::{Outlook, State};

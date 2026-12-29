@@ -1,5 +1,5 @@
 {
-  "about": "Testnet tokens that fooled an earlier version of the checker. tools/traps.mjs builds most of them. Those with a name that it does not know were built by an attacker.",
+  "about": "Testnet tokens that are built to fool the checker. tools/traps.mjs creates most of them. npm run test:check asks about all of them.",
   "endpoint": "CAK5PLYEZG2IJK53IOQUUNF3LMDY74HT7YDN5OK5B3R2BDKS3RBRB45P",
   "traps": {
     "points-at-another-token": "CCHNXL4EMHSTYDCJWLGGB43GBK43WO5Q4RL7V5E5MNCSVXU6KXA2FSLT",

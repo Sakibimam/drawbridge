@@ -1,4 +1,4 @@
-//! Written by a fresh attacker in the third round. What it found is fixed.
+//! Approvals and proposals across changes of the owner, the admin and the bridges.
 mod common;
 use common::*;
 use drawbridge::{Change, Error};

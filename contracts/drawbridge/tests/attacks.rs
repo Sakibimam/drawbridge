@@ -430,7 +430,7 @@ fn a_mint_that_cannot_arrive_uses_up_nothing() {
     assert!(w.gate.held(&1).is_some(), "still there for a later try");
 }
 
-// ---- Found by fresh attackers on 29 Dec 2026 -------------------------------
+// ---- Regressions -----------------------------------------------------------
 
 /// An approval that a pause made void counts as a normal hold, not as a dead one.
 #[test]
