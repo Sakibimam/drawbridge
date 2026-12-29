@@ -1,7 +1,7 @@
 {
   "method": "tools/survey.mjs, read only",
   "day": "2026-12-29",
-  "ledger": 66249613,
+  "ledger": 66251458,
   "assets": {
     "rated": 1000,
     "classic": 994,
@@ -32,37 +32,6 @@
   },
   "bridged": [
     {
-      "asset": "CDPV3H7C3MR2R4Y4GAEJN4AXXY4LBITRRVE74VSMVCSBWISIU3Q4QTMW",
-      "code": "USDC",
-      "decimals": 6,
-      "paths": [
-        {
-          "id": "minter",
-          "name": "An Axelar bridge",
-          "state": "open",
-          "text": "A message from another chain prints new USDC. No limit is set on Stellar."
-        },
-        {
-          "id": "bridge-rules",
-          "name": "Changing the rules of the bridge",
-          "state": "open",
-          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
-        },
-        {
-          "id": "new-minter",
-          "name": "Adding another minter",
-          "state": "unknown",
-          "text": "Axelar's token service chooses the minters."
-        },
-        {
-          "id": "replaced-code",
-          "name": "New code for that contract",
-          "state": "unknown",
-          "text": "The code can be replaced, and new code can print anything. That takes the contract CBDB…D6C6."
-        }
-      ]
-    },
-    {
       "asset": "CAUP7NFABXE5TJRL3FKTPMWRLC7IAXYDCTHQRFSCLR5TMGKHOOQO772J",
       "code": "xSolvBTC",
       "supply": "8147664358",
@@ -72,7 +41,13 @@
           "id": "bridge-rules",
           "name": "Changing the rules of the bridge",
           "state": "open",
-          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
+          "text": "Its limit can be changed by GDTN…KJE6, signed by 2 of 3 keys together."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for Axelar's service",
+          "state": "open",
+          "text": "The code of Axelar's token service can be changed by GCSC…RUJH, signed by 2 of 3 keys together."
         },
         {
           "id": "new-minter",
@@ -115,7 +90,13 @@
           "id": "bridge-rules",
           "name": "Changing the rules of the bridge",
           "state": "open",
-          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
+          "text": "Its limit can be changed by GDTN…KJE6, signed by 2 of 3 keys together."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for Axelar's service",
+          "state": "open",
+          "text": "The code of Axelar's token service can be changed by GCSC…RUJH, signed by 2 of 3 keys together."
         },
         {
           "id": "new-minter",
@@ -149,21 +130,27 @@
       ]
     },
     {
-      "asset": "CCIWRR5WHLXKN22B26ZXQXS255GQZ5CK347WOHPFGCGSV2I3UXDRIBZG",
-      "code": "DT0",
-      "decimals": 18,
+      "asset": "CDPV3H7C3MR2R4Y4GAEJN4AXXY4LBITRRVE74VSMVCSBWISIU3Q4QTMW",
+      "code": "USDC",
+      "decimals": 6,
       "paths": [
         {
           "id": "minter",
           "name": "An Axelar bridge",
           "state": "open",
-          "text": "A message from another chain prints new DT0. No limit is set on Stellar."
+          "text": "A message from another chain prints new USDC. No limit is set on Stellar."
         },
         {
           "id": "bridge-rules",
           "name": "Changing the rules of the bridge",
           "state": "open",
-          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
+          "text": "Its limit can be changed by GDTN…KJE6, signed by 2 of 3 keys together."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for Axelar's service",
+          "state": "open",
+          "text": "The code of Axelar's token service can be changed by GCSC…RUJH, signed by 2 of 3 keys together."
         },
         {
           "id": "new-minter",
@@ -180,9 +167,46 @@
       ]
     },
     {
-      "asset": "CETES:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC",
-      "code": "CETES",
-      "supply": "350085336277094",
+      "asset": "CCIWRR5WHLXKN22B26ZXQXS255GQZ5CK347WOHPFGCGSV2I3UXDRIBZG",
+      "code": "DT0",
+      "decimals": 18,
+      "paths": [
+        {
+          "id": "minter",
+          "name": "An Axelar bridge",
+          "state": "open",
+          "text": "A message from another chain prints new DT0. No limit is set on Stellar."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit can be changed by GDTN…KJE6, signed by 2 of 3 keys together."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for Axelar's service",
+          "state": "open",
+          "text": "The code of Axelar's token service can be changed by GCSC…RUJH, signed by 2 of 3 keys together."
+        },
+        {
+          "id": "new-minter",
+          "name": "Adding another minter",
+          "state": "unknown",
+          "text": "Axelar's token service chooses the minters."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for that contract",
+          "state": "unknown",
+          "text": "The code can be replaced, and new code can print anything. That takes the contract CBDB…D6C6."
+        }
+      ]
+    },
+    {
+      "asset": "USTRY:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC",
+      "code": "USTRY",
+      "supply": "111689507435781",
       "decimals": 7,
       "paths": [
         {
@@ -195,7 +219,7 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "open",
-          "text": "A message from 5 other chains prints new CETES. No limit is set on Stellar."
+          "text": "A message from 5 other chains prints new USTRY. No limit is set on Stellar."
         },
         {
           "id": "bridge-rules",
@@ -230,9 +254,9 @@
       ]
     },
     {
-      "asset": "USTRY:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC",
-      "code": "USTRY",
-      "supply": "111689507435781",
+      "asset": "CETES:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC",
+      "code": "CETES",
+      "supply": "350085336277094",
       "decimals": 7,
       "paths": [
         {
@@ -245,7 +269,7 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "open",
-          "text": "A message from 5 other chains prints new USTRY. No limit is set on Stellar."
+          "text": "A message from 5 other chains prints new CETES. No limit is set on Stellar."
         },
         {
           "id": "bridge-rules",
@@ -418,7 +442,7 @@
     {
       "asset": "USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
       "code": "USDT0",
-      "supply": "182795394119210",
+      "supply": "182795369666210",
       "decimals": 7,
       "paths": [
         {

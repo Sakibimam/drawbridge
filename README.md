@@ -26,7 +26,7 @@ The page opens at http://localhost:5173. `npm run phone` also prints an address 
 3. **Close the doors.** One button creates a Drawbridge for your token, closes the other ways and checks again.
 4. **Watch the same hack fail.** The same four thefts print 0. The stolen key and the spending permission are refused, and nobody sells any more. The bridge's forged mint is held, and you cancel it as a guardian.
 
-The whole round takes about 90 seconds. Every step is a real testnet transaction with a link.
+The whole round takes about two minutes. Everything happens on testnet. The thefts that worked, and each step of the repair, get a link to their transaction.
 
 ## What the check finds
 
@@ -49,7 +49,7 @@ The whole round takes about 90 seconds. Every step is a real testnet transaction
 
 It also tried four things that look dangerous and that the network refused: a payment signed by the main key before the lock, a contract call signed by it before the lock, a token contract that somebody creates after the lock, and thresholds of zero without any key.
 
-For contracts, the check reads who can mint, the limit of each bridge, who can lift that limit, who can add a minter, who can name another admin and who can replace the code. A limit that one key can lift is no limit, so both are shown. It knows the contracts of Circle, Paxos, LayerZero, Axelar and Solv, and Drawbridge, by the hash of their code. **When it does not know a contract, it says "we cannot tell".**
+For contracts, the check reads who can mint, the limit of each bridge, who can lift that limit, who can add a minter, who can name another admin and who can replace the code. A limit that one key can lift is no limit, so both are shown. It knows the contracts of Circle, Paxos, LayerZero, Axelar and Solv, and Drawbridge, by the hash of their code. For Drawbridge that is not enough, because settings could be hidden in a contract before it gets that code. So a small [foundry](contracts/foundry/src/lib.rs) creates each Drawbridge, and the check only believes those. **When it does not know a contract, it says "we cannot tell".**
 
 ```
 npm run check -- USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
@@ -89,12 +89,18 @@ Drawbridge holds the admin role of the asset, so a bridge can only mint through 
 
 The contract is in [`contracts/drawbridge/src`](contracts/drawbridge/src). The attacks we tried are in [`attacks.rs`](contracts/drawbridge/tests/attacks.rs).
 
+## How the setup locks an issuer
+
+This cannot be undone, so [`lock.mjs`](tools/lock.mjs) first refuses everything that would leave nobody, or the wrong person, in charge. Then one transaction replaces all keys of the issuer by one that only the setup has, made from the keys you gave. From then on nobody can add a sale or a permission. It takes back what it finds, hands the asset to Drawbridge and removes that last key. If it breaks off, run it again with the same keys.
+
 ## How we tried to break it
 
 We had AI agents that had not seen the code before attack the contract, the setup, the checker and the page. We fixed what they proved and sent new ones. What they broke:
 
-- **The checker said "There is no way to print" about tokens that they then printed.** They used real bridge code with hostile settings: an owner who had offered the contract to somebody else, a chain of roles, an admin account that a secret word can sign for. So the rule changed. For a contract that somebody else controls, finding only locked people now means "we cannot tell", never "closed". 27 such tokens are still on testnet, and `npm run test:check` asks about them all.
-- **The setup locked issuers with nobody, or the wrong person, in charge.** `npm run test:setup` tries ten of these mistakes. All are refused before the issuer is locked.
+- **The checker said "There is no way to print" about tokens that they then printed.** They used real bridge code with hostile settings: an owner who had offered the contract to somebody else, a chain of roles, an admin account that a secret word can sign for. So the rule changed. For a contract that somebody else controls, finding only locked people now means "we cannot tell", never "closed". 29 tokens that try to fool it are still on testnet, and `npm run test:check` asks about them all.
+- **It believed a Drawbridge with a hidden bridge.** Somebody had written that bridge into a contract of their own and then gave it our code. That is why the foundry exists.
+- **The setup locked issuers with nobody, or the wrong person, in charge.** `npm run test:setup` tries 15 of these mistakes. All are refused before the issuer is locked.
+- **A program that kept selling got past the setup.** The sale was there after the lock, and nobody could end it any more. Now the keys go first.
 - **In the contract, nobody got more than the limit out.** They did find honest transfers that waited for ever, and an expired change that came back to life. Those are tests in [`attacks.rs`](contracts/drawbridge/tests/attacks.rs) now.
 
 [`random.rs`](contracts/drawbridge/tests/random.rs) plays months of random mints and changes against the limits. It checks them by their plain definition, without the contract's own code.
@@ -109,13 +115,13 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 
 | What happened | Transaction |
 | --- | --- |
-| Issuer key can mint before the lock | [see it](https://stellar.expert/explorer/testnet/tx/b476028af11720d9a45cdd13ada7112d0d580006c155198a4c5125adc896897c) |
-| Issuer locked | [see it](https://stellar.expert/explorer/testnet/tx/9220fddc5eaec7e670078ef57f70124babcdf0c7f412e80b7268991740581136) |
-| Linked on Axelar | [see it](https://stellar.expert/explorer/testnet/tx/9d7ee9b911fc1d0aea4b1087b47dc32b3d7e3255fd0d966285c307298046c95c) |
-| 5 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/589cea398af7d078376f2c80128059d01acae88391577b550cd11fe55fc5d069) |
-| 150 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/826a8ff5465c608956778175bd3beda5bce62ada47569ec6080eff20371cb56e) |
-| 5 SAFE minted | [see it](https://stellar.expert/explorer/testnet/tx/bbeaca029ce11e44d42720060935321c7c71bcae9c5f58d4cc25a90243d94a8a) |
-| 150 SAFE held | [see it](https://stellar.expert/explorer/testnet/tx/ef703b384d561743dc1f974f4b71b62998249e2b7e8dca505170b8076495c3cc) |
+| Issuer key can mint before the lock | [see it](https://stellar.expert/explorer/testnet/tx/c56c71df02cdde366a1134fe46569355a91a8620a46d723ec2ff773efa10a30c) |
+| Issuer locked | [see it](https://stellar.expert/explorer/testnet/tx/dd1905840b499bcfb2213a19b2ebbf9822a835a763a216ee22873c20b7db7030) |
+| Linked on Axelar | [see it](https://stellar.expert/explorer/testnet/tx/0222be5e7cca5de6025e541456e3daf4e9472573bca8b30a508d80d3310eed2f) |
+| 5 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/1de84245a6d24ad7705206f8e06293e1532307c91e9f001055a746ab3a17b01a) |
+| 150 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/97c9d51c9330f83f63492bd8438e335f107e50364a0b2d291d8aee5e0b0291dd) |
+| 5 SAFE minted | [see it](https://stellar.expert/explorer/testnet/tx/0e1540530d61befc89f57997b4c687ed997838028d5b6176ca292c981fb0330d) |
+| 150 SAFE held | [see it](https://stellar.expert/explorer/testnet/tx/2fdb33c0453ccb7775bbf208956c3a3ee74af0df2b6851437140d1b0a56f6e0e) |
 
 ## Who did this before us
 
@@ -150,15 +156,16 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 ## Work on it
 
 ```
-npm test                 # 55 contract tests and 19 tool tests, needs Rust 1.97
-npm run test:check       # the checker against 27 tokens on testnet that try to fool it
+npm test                 # 65 contract tests and 19 tool tests, needs Rust 1.97
+npm run test:check       # the checker against 29 tokens on testnet that try to fool it
 npm run test:lock        # the whole demo without the page, about 100 seconds
-npm run test:setup       # mistakes that the setup has to refuse
+npm run test:setup       # 15 setups to refuse, and 6 difficult ones that have to work
 npm run test:resume      # the setup with lost requests, broken off after each step
 npm run close -- CODE:ISSUER ...   # the setup for your own testnet token, see tools/close.mjs
 npm run survey           # the mainnet counts, reads only, about half an hour
 npm run build:contracts  # needs the target wasm32v1-none
 npm run deploy:demo      # your own copy of the demo, about 3 minutes
+node tools/deploy-foundry.mjs   # only after a change to the Drawbridge contract
 ```
 
 License: [Apache-2.0](LICENSE)

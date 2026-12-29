@@ -1,6 +1,6 @@
 # Who can print the best rated tokens on Stellar
 
-Read on 2026-12-29, from ledger 66,249,613 on. Read only. Everything here is VERIFIED
+Read on 2026-12-29, from ledger 66,251,458 on. Read only. Everything here is VERIFIED
 in the sense that the ledger said so at that time. `npm run survey` repeats it
 and writes this page.
 
@@ -49,16 +49,16 @@ that may mint.
 | Token | Exists on Stellar | Limit of the bridge on Stellar | Who can change the bridge's rules | Issuer keys |
 | --- | --- | --- | --- | --- |
 | CETES | 35,008,533 | LayerZero bridge: no limit | GADM…PROD, signed by 3 of 5 keys together | 3 of 5 keys together |
-| DT0 (contract CCIW…IBZG) | not reported | Axelar bridge: no limit | GDTN…KJE6, signed by 2 of 3 keys together, or by one other | no classic issuer |
+| DT0 (contract CCIW…IBZG) | not reported | Axelar bridge: no limit | GDTN…KJE6, signed by 2 of 3 keys together | no classic issuer |
 | PYUSD | 115,506,069 | LayerZero bridge: 200,000,000 per day, 1.7 times everything that exists | GBBT…2LGW, signed by one key | One key |
-| SolvBTC (contract CBIJ…M6VN) | 272.9748418 | Axelar bridge: 15 per 6 h, 5% of everything that exists | GDTN…KJE6, signed by 2 of 3 keys together, or by one other | no classic issuer |
+| SolvBTC (contract CBIJ…M6VN) | 272.9748418 | Axelar bridge: 15 per 6 h, 5% of everything that exists | GDTN…KJE6, signed by 2 of 3 keys together | no classic issuer |
 | TESOURO | 933,909 | LayerZero bridge: no limit | GADM…PROD, signed by 3 of 5 keys together | 3 of 5 keys together |
-| USDC (contract CDPV…QTMW) | not reported | Axelar bridge: no limit | GDTN…KJE6, signed by 2 of 3 keys together, or by one other | no classic issuer |
+| USDC (contract CDPV…QTMW) | not reported | Axelar bridge: no limit | GDTN…KJE6, signed by 2 of 3 keys together | no classic issuer |
 | USDE | 405,906 | LayerZero bridge: 10,000,000 per 1 h, 25 times everything that exists | the contract CCMQ…OQR6 | 4 of 7 keys together |
-| USDT0 | 18,279,539 | LayerZero bridge: no limit | the contract CBCZ…QKR6 | locked |
+| USDT0 | 18,279,536 | LayerZero bridge: no limit | the contract CBCZ…QKR6 | locked |
 | USDY | 470,138,879 | LayerZero bridge: 500,000 per day, 0.1% of everything that exists | GDJG…CSE3, signed by one key | One key |
 | USTRY | 11,168,950 | LayerZero bridge: no limit | GADM…PROD, signed by 3 of 5 keys together | 3 of 5 keys together |
-| xSolvBTC (contract CAUP…772J) | 81.4766435 | Axelar bridge: 15 per 6 h, 18% of everything that exists | GDTN…KJE6, signed by 2 of 3 keys together, or by one other | no classic issuer |
+| xSolvBTC (contract CAUP…772J) | 81.4766435 | Axelar bridge: 15 per 6 h, 18% of everything that exists | GDTN…KJE6, signed by 2 of 3 keys together | no classic issuer |
 
 A limit fills up again all the time, so up to twice as much can pass within one
 period. "No limit" means that no limit is set in the bridge contract **on Stellar**. The
