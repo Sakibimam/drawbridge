@@ -352,14 +352,12 @@ fn a_stolen_guardian_key_creates_nothing() {
 fn nonsense_amounts_are_refused() {
     let w = World::new();
     let bridge = &w.axelar.address;
-    for amount in [0, -1, i128::MIN] {
+    for amount in [0, -1, i128::MIN, i128::MAX] {
         assert_eq!(
             w.gate.try_mint_from(bridge, &w.holder, &amount),
             Err(Ok(Error::BadAmount))
         );
     }
-    w.axelar(i128::MAX);
-    assert_eq!(w.balance(), 0);
     assert_eq!(w.gate.try_set_limit(bridge, &-1), Err(Ok(Error::BadAmount)));
     assert_eq!(
         w.gate.try_propose(&Change::Limit(bridge.clone(), -1)),

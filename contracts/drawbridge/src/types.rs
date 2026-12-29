@@ -36,6 +36,8 @@ pub enum Error {
     /// Another contract or account is the admin of the asset, so a held mint
     /// could never be created. The bridge has to try again later.
     NotInControl = 218,
+    /// Only a cancelled mint can be reopened.
+    NotCancelled = 219,
 }
 
 #[contracttype]
@@ -88,8 +90,9 @@ pub struct Hold {
 pub enum State {
     /// Nobody decided anything. It passes when it fits the limit.
     Waiting,
-    /// The owner let it pass the limit. Holds `Lane::pauses` of that moment. If
-    /// the bridge was paused since, this counts as `Waiting`.
+    /// The owner let it pass the limit. Holds a number that changes when
+    /// the bridge is paused, or when the owner or the admin changes. If it did,
+    /// this counts as `Waiting`.
     Approved(u32),
     Cancelled,
     Released,

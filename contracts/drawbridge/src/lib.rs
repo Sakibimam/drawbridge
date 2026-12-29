@@ -56,6 +56,9 @@ enum Key {
     /// Proposals up to this one are dead, because the owner withdrew them or the
     /// guardians changed.
     Void,
+    /// Goes up when the owner or the admin of the asset changes. That voids every
+    /// approval before, also for bridges that are not listed any more.
+    Era,
     /// The last proposal that this guardian is against, and all before it.
     Objected(Address),
     Holds,
@@ -148,7 +151,7 @@ impl Drawbridge {
         }
         let config = config(&env);
         let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
-        let amount = if hold.approved(&lane) {
+        let amount = if hold.approved(&env, &lane) {
             hold.amount
         } else if lane.meter.limit == 0 {
             return Err(Error::BridgeClosed);
@@ -190,7 +193,8 @@ impl Drawbridge {
         if hold.state == State::Cancelled {
             return Err(Error::Cancelled);
         }
-        hold.state = State::Approved(lane(&env, &hold.bridge).map_or(0, |l| l.pauses));
+        let lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
+        hold.state = State::Approved(lane.stamp(&env));
         let ready_at = wait_again(&env, id, hold);
         Approved { id, ready_at }.publish(&env);
         Ok(ready_at)
@@ -201,8 +205,10 @@ impl Drawbridge {
     pub fn cancel(env: Env, by: Address, id: u32) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
         let mut hold = hold(&env, id)?;
-        if hold.state == State::Released {
-            return Err(Error::Released);
+        match hold.state {
+            State::Released => return Err(Error::Released),
+            State::Cancelled => return Err(Error::Cancelled),
+            _ => {}
         }
         let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
         // A bridge that is paused already keeps its approvals, so that forged
@@ -223,6 +229,12 @@ impl Drawbridge {
     /// Undoes a cancel that hit an honest transfer. The wait starts again.
     pub fn reopen(env: Env, id: u32) -> Result<(), Error> {
         let mut hold = owned(&env, id)?;
+        if !in_control(&env, &config(&env)) {
+            return Err(Error::NotInControl);
+        }
+        if hold.state != State::Cancelled {
+            return Err(Error::NotCancelled);
+        }
         hold.state = State::Waiting;
         let ready_at = wait_again(&env, id, hold);
         Reopened { id, ready_at }.publish(&env);
@@ -298,7 +310,8 @@ impl Drawbridge {
                 require_free(&env, &config, &address)?;
                 address.require_auth();
                 config.owner = address;
-                // Nothing that the owner before asked for goes on.
+                // Nothing that the owner before asked for or approved goes on.
+                next(&env, &Key::Era);
                 void(&env, count(&env, &Key::Proposals));
                 env.storage().instance().set(&Key::Config, &config);
             }
@@ -315,12 +328,7 @@ impl Drawbridge {
                     address.require_auth();
                 }
                 // If the asset ever comes back, approvals start anew.
-                for bridge in bridges(&env) {
-                    if let Some(mut lane) = lane(&env, &bridge) {
-                        lane.pauses += 1;
-                        write(&env, &Key::Lane(bridge), &lane);
-                    }
-                }
+                next(&env, &Key::Era);
                 void(&env, count(&env, &Key::Proposals));
                 asset(&env, &config).set_admin(&address);
             }
@@ -403,7 +411,7 @@ impl Drawbridge {
             State::Cancelled => Outlook::Cancelled,
             State::Released => Outlook::Released,
             _ if !in_control(&env, &config) => Outlook::NotInControl,
-            _ if hold.approved(&lane) => Outlook::From(hold.ready_at),
+            _ if hold.approved(&env, &lane) => Outlook::From(hold.ready_at),
             _ if lane.meter.limit == 0 => Outlook::Paused,
             _ => match lane.fits_at(now.max(hold.ready_at), config.window, hold.amount) {
                 Some(at) => Outlook::From(at),
@@ -421,12 +429,17 @@ impl Drawbridge {
         count(&env, &Key::Holds)
     }
 
-    /// `None` if it was applied or stopped.
+    /// `None` if it was applied or stopped, or if the limit changed since.
     pub fn proposal(env: Env, id: u32) -> Option<Proposal> {
         let mut proposal: Proposal = read(&env, &Key::Proposal(id))?;
         let config = config(&env);
         if stopped(&env, &config, id, &proposal.change) {
             return None;
+        }
+        if let Change::Limit(bridge, _) = &proposal.change {
+            if changes(&env, bridge) != proposal.changes {
+                return None;
+            }
         }
         let delay = delay(&env, &config, id, &proposal.change);
         proposal.ready_at += delay;
@@ -478,6 +491,10 @@ fn bridge_mint(env: &Env, bridge: Address, to: Address, amount: i128) -> Result<
     if is_contract(&to) {
         return Err(Error::OverLimit);
     }
+    // No account can have more than this, so it would be held for ever.
+    if amount > i64::MAX as i128 {
+        return Err(Error::BadAmount);
+    }
     let id = next(env, &Key::Holds);
     let ready_at = now + config.wait;
     let hold = Hold {
@@ -524,12 +541,17 @@ fn wait_again(env: &Env, id: u32, mut hold: Hold) -> u64 {
 // ---- Limits -----------------------------------------------------------------
 
 impl Hold {
-    fn approved(&self, lane: &Lane) -> bool {
-        self.state == State::Approved(lane.pauses)
+    fn approved(&self, env: &Env, lane: &Lane) -> bool {
+        self.state == State::Approved(lane.stamp(env))
     }
 }
 
 impl Lane {
+    /// Both numbers only go up, so their sum changes whenever one of them does.
+    fn stamp(&self, env: &Env) -> u32 {
+        self.pauses + count(env, &Key::Era)
+    }
+
     fn new(env: &Env) -> Self {
         Self {
             meter: Meter::new(env, 0),
