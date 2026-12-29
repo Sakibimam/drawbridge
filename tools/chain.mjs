@@ -180,10 +180,12 @@ export class Chain {
 
   /** Waits until Horizon, which runs apart from the RPC server, knows this ledger. */
   async caughtUp(ledger) {
-    await this.patiently(async () => {
-      const { records: [last] } = await this.horizon.ledgers().order('desc').limit(1).call();
-      if (last.sequence < ledger) throw new Error('Horizon is behind');
-    });
+    for (let i = 0; i < 40; i++) {
+      const { records: [last] } = await this.patiently(() => this.horizon.ledgers().order('desc').limit(1).call());
+      if (last.sequence >= ledger) return;
+      await pause(1000);
+    }
+    throw new Error('Horizon is far behind the network');
   }
 
   latest() {
