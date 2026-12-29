@@ -1,0 +1,291 @@
+//! Each test is one thing a thief would try.
+mod common;
+use common::*;
+use drawbridge::{Change, Error};
+use soroban_sdk::{testutils::Address as _, Address, IntoVal};
+
+const FORGED: i128 = 1_000_000;
+
+#[test]
+fn if_everybody_sleeps_a_forged_mint_still_does_not_pass() {
+    let w = World::new();
+    w.axelar(FORGED);
+    for _ in 0..60 {
+        w.wait(DAY);
+        assert_eq!(w.gate.try_release(&1), Err(Ok(Error::OverLimit)));
+    }
+    assert_eq!(w.balance(), 0);
+}
+
+#[test]
+fn splitting_the_theft_gets_one_limit() {
+    let w = World::new();
+    for _ in 0..50 {
+        w.axelar(100);
+    }
+    assert_eq!(w.balance(), LIMIT);
+    w.wait(WAIT);
+    for id in 1..=w.gate.held_count() {
+        assert_eq!(w.gate.try_release(&id), Err(Ok(Error::OverLimit)));
+    }
+    assert_eq!(w.balance(), LIMIT);
+}
+
+/// The rolling limit against its plain definition, with random thefts and
+/// releases: no window may contain more than the limit.
+#[test]
+fn no_window_ever_sees_more_than_the_limit() {
+    for seed in 1..=40u64 {
+        let w = World::new();
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut random = |below: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % below
+        };
+        let mut minted: std::vec::Vec<(u64, i128)> = std::vec![];
+        let mut now = 0;
+        for _ in 0..60 {
+            let step = random(DAY / 4);
+            w.wait(step);
+            now += step;
+            let before = w.balance();
+            match random(3) {
+                0 => {
+                    let id = random(u64::from(w.gate.held_count()) + 1) as u32;
+                    let _ = w.gate.try_release(&id);
+                }
+                _ => w.axelar(1 + random(700) as i128),
+            }
+            minted.push((now, w.balance() - before));
+            let window: i128 = minted
+                .iter()
+                .filter(|(at, _)| at + DAY > now)
+                .map(|(_, amount)| amount)
+                .sum();
+            assert!(window <= LIMIT, "seed {seed}: {window} in one day");
+        }
+        assert!(w.balance() > LIMIT, "seed {seed} never refilled");
+    }
+}
+
+#[test]
+fn one_hacked_bridge_does_not_touch_the_other() {
+    let w = World::new();
+    w.axelar(LIMIT);
+    w.axelar(FORGED);
+    w.gate.close(&w.guardian, &w.axelar.address);
+    w.layerzero.credit(&w.holder, &LIMIT);
+    assert_eq!(w.balance(), 2 * LIMIT);
+}
+
+#[test]
+fn closing_a_bridge_stops_new_held_and_approved_mints_in_one_call() {
+    let w = World::new();
+    w.axelar(LIMIT);
+    w.axelar(10);
+    w.axelar(FORGED);
+    w.gate.approve(&2);
+    w.gate.close(&w.guardian, &w.axelar.address);
+    // Still accepted from the bridge, so an honest message is not stuck.
+    w.axelar(1);
+    w.wait(10 * DAY);
+    for id in 1..=3 {
+        assert_eq!(w.gate.try_release(&id), Err(Ok(Error::BridgeClosed)));
+    }
+    assert_eq!(w.balance(), LIMIT);
+}
+
+#[test]
+fn a_flood_of_holds_does_not_stop_the_guardian() {
+    let w = World::new();
+    for _ in 0..200 {
+        w.axelar(FORGED);
+    }
+    w.gate.close(&w.guardian, &w.axelar.address);
+    w.gate.cancel(&w.guardian, &200);
+    w.layerzero.credit(&w.holder, &1);
+    assert_eq!(w.balance(), 1);
+}
+
+#[test]
+fn a_stolen_owner_key_cannot_pass_a_watching_guardian() {
+    let w = World::new();
+    w.axelar(FORGED);
+    w.gate.approve(&1);
+    let raise = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
+    let guardian = w.gate.propose(&Change::Guardian(Address::generate(&w.env)));
+    let leave = w.gate.propose(&Change::HandOver(Address::generate(&w.env)));
+    // Everything the owner can start is visible for a full wait.
+    w.wait(WAIT - 1);
+    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::TooEarly)));
+    for id in [raise, guardian, leave] {
+        assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::TooEarly)));
+        w.gate.cancel_proposal(&w.guardian, &id);
+    }
+    w.gate.cancel(&w.guardian, &1);
+    w.wait(10 * DAY);
+    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::Cancelled)));
+    for id in [raise, guardian, leave] {
+        assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::NoSuchProposal)));
+    }
+    assert_eq!(w.balance(), 0);
+}
+
+#[test]
+fn a_late_approval_does_not_skip_the_wait() {
+    let w = World::new();
+    w.axelar(FORGED);
+    w.wait(30 * DAY);
+    w.gate.approve(&1);
+    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::TooEarly)));
+}
+
+#[test]
+fn a_raise_proposed_before_a_cut_is_dead() {
+    let w = World::new();
+    let id = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
+    w.gate.close(&w.guardian, &w.axelar.address);
+    w.wait(WAIT);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Outdated)));
+}
+
+#[test]
+fn an_old_proposal_cannot_surprise_anybody() {
+    let w = World::new();
+    let id = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
+    w.wait(WAIT + 7 * DAY + 1);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Expired)));
+}
+
+#[test]
+fn cutting_and_raising_does_not_refill_the_limit() {
+    let w = World::new();
+    w.axelar(LIMIT);
+    w.gate.set_limit(&w.axelar.address, &0);
+    let id = w.gate.set_limit(&w.axelar.address, &LIMIT).unwrap();
+    w.wait(WAIT);
+    w.gate.apply(&id);
+    assert_eq!(w.gate.room(&w.axelar.address).unwrap().room, 0);
+}
+
+#[test]
+fn a_stranger_cannot_mint_or_change_anything() {
+    let w = World::new();
+    let thief = Address::generate(&w.env);
+    w.axelar(FORGED);
+    let refused = Err(Ok(Error::NotInCharge));
+    assert_eq!(w.gate.try_cancel(&thief, &1), refused);
+    assert_eq!(w.gate.try_close(&thief, &w.axelar.address), refused);
+    assert_eq!(w.gate.try_cancel_proposal(&thief, &1), refused);
+    let refused = Err(Ok(Error::NotABridge));
+    assert_eq!(w.gate.try_mint_from(&thief, &thief, &1), refused);
+    assert_eq!(w.gate.try_mint(&thief, &1, &thief), refused);
+}
+
+/// Without mocked signatures: naming someone else is not enough.
+#[test]
+fn every_call_needs_the_right_signature() {
+    let w = World::new();
+    w.axelar(FORGED);
+    let proposal = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
+    w.env.set_auths(&[]);
+    let (g, bridge) = (&w.gate, &w.axelar.address);
+    assert!(g.try_mint_from(bridge, &w.holder, &1).is_err());
+    assert!(g.try_mint(&w.holder, &1, bridge).is_err());
+    assert!(g.try_burn(&w.holder, &1).is_err());
+    assert!(g.try_approve(&1).is_err());
+    assert!(g.try_cancel(&w.guardian, &1).is_err());
+    assert!(g.try_cancel(&w.owner, &1).is_err());
+    assert!(g.try_reopen(&1).is_err());
+    assert!(g.try_close(&w.guardian, bridge).is_err());
+    assert!(g.try_set_limit(bridge, &0).is_err());
+    assert!(g.try_propose(&Change::HandOver(w.holder.clone())).is_err());
+    assert!(g.try_cancel_proposal(&w.guardian, &proposal).is_err());
+    assert!(g.try_set_authorized(&w.holder, &false).is_err());
+    assert!(g.try_clawback(&w.holder, &1).is_err());
+}
+
+/// The guardian signs each of these calls, and it changes nothing.
+#[test]
+fn a_stolen_guardian_key_creates_nothing() {
+    use soroban_sdk::testutils::{MockAuth, MockAuthInvoke};
+    let w = World::new();
+    w.axelar(FORGED);
+    let bridge = w.axelar.address.clone();
+    let calls = [
+        ("approve", (1u32,).into_val(&w.env)),
+        ("reopen", (1u32,).into_val(&w.env)),
+        ("set_limit", (bridge, FORGED).into_val(&w.env)),
+        (
+            "propose",
+            (Change::HandOver(w.guardian.clone()),).into_val(&w.env),
+        ),
+    ];
+    for (name, args) in calls {
+        let args: soroban_sdk::Vec<soroban_sdk::Val> = args;
+        w.env.mock_auths(&[MockAuth {
+            address: &w.guardian,
+            invoke: &MockAuthInvoke {
+                contract: &w.gate.address,
+                fn_name: name,
+                args: args.clone(),
+                sub_invokes: &[],
+            },
+        }]);
+        let result = w.env.try_invoke_contract::<soroban_sdk::Val, soroban_sdk::Error>(
+            &w.gate.address,
+            &soroban_sdk::Symbol::new(&w.env, name),
+            args,
+        );
+        assert!(result.is_err(), "{name}");
+    }
+}
+
+#[test]
+fn nonsense_amounts_are_refused() {
+    let w = World::new();
+    let bridge = &w.axelar.address;
+    for amount in [0, -1, i128::MIN] {
+        assert_eq!(
+            w.gate.try_mint_from(bridge, &w.holder, &amount),
+            Err(Ok(Error::BadAmount))
+        );
+    }
+    w.axelar(i128::MAX);
+    assert_eq!(w.balance(), 0);
+    assert_eq!(w.gate.try_set_limit(bridge, &-1), Err(Ok(Error::BadAmount)));
+    assert_eq!(
+        w.gate.try_propose(&Change::Limit(bridge.clone(), -1)),
+        Err(Ok(Error::BadAmount))
+    );
+}
+
+#[test]
+fn one_address_cannot_hold_two_roles() {
+    let w = World::new();
+    let conflict = Err(Ok(Error::RoleConflict));
+    for change in [
+        Change::Limit(w.guardian.clone(), 1),
+        Change::Limit(w.owner.clone(), 1),
+        Change::Owner(w.guardian.clone()),
+        Change::Guardian(w.axelar.address.clone()),
+    ] {
+        let id = w.gate.propose(&change);
+        w.wait(WAIT);
+        assert_eq!(w.gate.try_apply(&id), conflict);
+    }
+}
+
+#[test]
+fn the_setup_shortcut_ends_when_drawbridge_takes_control() {
+    let w = World::before_control();
+    let bridge = &w.axelar.address;
+    assert_eq!(w.gate.set_limit(bridge, &5_000), None);
+    // Nothing can be minted yet, so the shortcut creates nothing.
+    assert!(w.gate.try_mint_from(bridge, &w.holder, &1).is_err());
+    let admin = soroban_sdk::token::StellarAssetClient::new(&w.env, &w.token.address);
+    admin.set_admin(&w.gate.address);
+    assert!(w.gate.set_limit(bridge, &9_000).is_some());
+}

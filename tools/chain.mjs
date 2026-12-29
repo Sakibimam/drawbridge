@@ -1,0 +1,149 @@
+// Everything that talks to a Stellar network. Runs in Node and in the browser.
+import {
+  Address, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder,
+  nativeToScVal, rpc, scValToNative, xdr,
+} from '@stellar/stellar-sdk';
+
+export const UNIT = 10_000_000n;
+export const NETWORKS = {
+  testnet: {
+    name: 'testnet',
+    passphrase: Networks.TESTNET,
+    rpc: 'https://soroban-testnet.stellar.org',
+    horizon: 'https://horizon-testnet.stellar.org',
+  },
+  mainnet: {
+    name: 'mainnet',
+    passphrase: Networks.PUBLIC,
+    rpc: 'https://mainnet.sorobanrpc.com',
+    horizon: 'https://horizon.stellar.org',
+  },
+};
+
+export const arg = {
+  address: (v) => new Address(v).toScVal(),
+  i128: (v) => nativeToScVal(BigInt(v), { type: 'i128' }),
+  u64: (v) => nativeToScVal(BigInt(v), { type: 'u64' }),
+  u32: (v) => nativeToScVal(Number(v), { type: 'u32' }),
+  string: (v) => nativeToScVal(v, { type: 'string' }),
+  bytes: (v) => xdr.ScVal.scvBytes(v),
+  none: () => xdr.ScVal.scvVoid(),
+};
+
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** A refused call. `code` is the contract's error number, if it gave one. */
+export class Refused extends Error {
+  constructor(message) {
+    super(message);
+    this.code = Number(/Error\(Contract, #(\d+)\)/.exec(message)?.[1]) || undefined;
+  }
+}
+
+export class Chain {
+  constructor(network = 'testnet') {
+    this.network = NETWORKS[network];
+    this.rpc = new rpc.Server(this.network.rpc);
+    this.horizon = new Horizon.Server(this.network.horizon);
+  }
+
+  link(hash) {
+    const net = this.network.name === 'mainnet' ? 'public' : 'testnet';
+    return `https://stellar.expert/explorer/${net}/tx/${hash}`;
+  }
+
+  /** A new account with test money in it. */
+  async newAccount(keypair = Keypair.random()) {
+    if (this.network.name !== 'testnet') throw new Error('Test money only exists on testnet');
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const url = `https://friendbot.stellar.org/?addr=${keypair.publicKey()}`;
+        const answer = await fetch(url);
+        if (answer.ok) break;
+        if (attempt === 5) throw new Error(`Friendbot answered ${answer.status}`);
+      } catch (error) {
+        if (attempt === 5) throw error;
+      }
+      await pause(1500 * attempt);
+    }
+    for (let i = 0; i < 10; i++) {
+      try {
+        await this.rpc.getAccount(keypair.publicKey());
+        return keypair;
+      } catch {
+        await pause(1000);
+      }
+    }
+    throw new Error('The new account did not show up');
+  }
+
+  /** Signs, sends and waits. Testnet only, whatever the caller asks for. */
+  async send(keypair, operations, { force } = {}) {
+    if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
+    const list = [operations].flat();
+    const source = await this.rpc.getAccount(keypair.publicKey());
+    const builder = new TransactionBuilder(source, {
+      fee: String(100_000 * list.length),
+      networkPassphrase: this.network.passphrase,
+    });
+    list.forEach((operation) => builder.addOperation(operation));
+    let tx = builder.setTimeout(90).build();
+    if (list[0].body().switch().name === 'invokeHostFunction') {
+      const simulated = await this.rpc.simulateTransaction(tx);
+      if (simulated.error) throw new Refused(simulated.error);
+      tx = rpc.assembleTransaction(tx, simulated).build();
+    }
+    tx.sign(keypair);
+    let sent = await this.rpc.sendTransaction(tx);
+    for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
+      await pause(2000);
+      sent = await this.rpc.sendTransaction(tx);
+    }
+    if (sent.status === 'ERROR') {
+      throw new Refused(`Refused by the network: ${sent.errorResult?.result().switch().name}`);
+    }
+    const done = await this.rpc.pollTransaction(sent.hash, { attempts: 40 });
+    if (done.status !== 'SUCCESS') throw new Refused(`${done.status}: ${this.link(sent.hash)}`);
+    return {
+      hash: sent.hash,
+      value: done.returnValue ? scValToNative(done.returnValue) : undefined,
+    };
+  }
+
+  call(keypair, contract, name, ...args) {
+    return this.send(keypair, new Contract(contract).call(name, ...args));
+  }
+
+  /** Reads without signing or paying. Any funded account can be the source. */
+  async read(contract, name, ...args) {
+    const { Account } = await import('@stellar/stellar-sdk');
+    const source = new Account(Keypair.fromRawEd25519Seed(new Uint8Array(32)).publicKey(), '0');
+    const tx = new TransactionBuilder(source, {
+      fee: '100',
+      networkPassphrase: this.network.passphrase,
+    })
+      .addOperation(new Contract(contract).call(name, ...args))
+      .setTimeout(30)
+      .build();
+    const simulated = await this.rpc.simulateTransaction(tx);
+    if (simulated.error) throw new Refused(simulated.error);
+    return scValToNative(simulated.result.retval);
+  }
+
+  async deploy(keypair, wasmHash, args = []) {
+    const { value } = await this.send(keypair, Operation.createCustomContract({
+      address: new Address(keypair.publicKey()),
+      wasmHash,
+      constructorArgs: args,
+    }));
+    return value;
+  }
+}
+
+/** 12345678 becomes "1.2345678". */
+export function units(amount) {
+  const value = BigInt(amount);
+  const whole = (value / UNIT).toLocaleString('en-US');
+  const part = String(value % UNIT).padStart(7, '0').replace(/0+$/, '');
+  return part ? `${whole}.${part}` : whole;
+}
