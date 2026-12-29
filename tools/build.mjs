@@ -18,7 +18,7 @@ execFileSync('cargo', ['build', '--locked', '--release', '--target', 'wasm32v1-n
     ].join('\x1f'),
   },
 });
-for (const name of ['drawbridge', 'demo_bridge', 'demo_desk']) {
+for (const name of ['drawbridge', 'demo_bridge', 'demo_desk', 'demo_upgradable', 'demo_minter']) {
   copyFileSync(
     join(root, 'target/wasm32v1-none/release', `${name}.wasm`),
     join(root, 'artifacts', `${name}.wasm`),
