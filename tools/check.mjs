@@ -127,7 +127,7 @@ export function headline({ code, counts }) {
   const more = counts.unknown ? ` ${counts.unknown} more ${counts.unknown === 1 ? 'is' : 'are'} possible, but we cannot tell.` : '';
   if (!known) return `${counts.unknown ? 'We found no way' : 'There is no way'} to print ${code}.${more}`;
   const ways = `${known} ${known === 1 ? 'way' : 'ways'} to print ${code}`;
-  const free = counts.open === 0 ? 'Each has a limit or a wait.'
+  const free = counts.open === 0 ? `${known === 1 ? 'It' : 'Each'} has a limit or a wait.`
     : counts.open === known ? (known === 1 ? 'It has no limit.' : 'None has a limit.')
       : `${counts.open} ${counts.open === 1 ? 'has' : 'have'} no limit.`;
   return `${ways}. ${free}${more}`;

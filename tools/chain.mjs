@@ -9,13 +9,14 @@ export const NETWORKS = {
   testnet: {
     name: 'testnet',
     passphrase: Networks.TESTNET,
-    rpc: 'https://soroban-testnet.stellar.org',
+    rpc: ['https://soroban-testnet.stellar.org'],
     horizon: 'https://horizon-testnet.stellar.org',
   },
   mainnet: {
     name: 'mainnet',
     passphrase: Networks.PUBLIC,
-    rpc: 'https://mainnet.sorobanrpc.com',
+    // Free public servers. If one is busy, the next one is asked.
+    rpc: ['https://rpc.lightsail.network', 'https://mainnet.sorobanrpc.com', 'https://soroban-rpc.mainnet.stellar.gateway.fm'],
     horizon: 'https://horizon.stellar.org',
   },
 };
@@ -29,6 +30,9 @@ export const arg = {
   bytes: (v) => xdr.ScVal.scvBytes(v),
   none: () => xdr.ScVal.scvVoid(),
 };
+
+/** Public servers refuse callers that ask for much at once. */
+const AT_ONCE = 8;
 
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -44,20 +48,37 @@ export class Refused extends Error {
 export class Chain {
   constructor(network = 'testnet') {
     this.network = NETWORKS[network];
-    this.rpc = new rpc.Server(this.network.rpc);
+    this.servers = this.network.rpc.map((url) => new rpc.Server(url));
+    this.running = 0;
+    this.waiting = [];
     this.horizon = new Horizon.Server(this.network.horizon);
   }
 
+  get rpc() {
+    return this.servers[0];
+  }
+
   /** Public servers have bad moments. Tries again unless the answer is a refusal. */
-  async patiently(ask, times = 5) {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await ask();
-      } catch (error) {
-        const status = error.response?.status;
-        if (error.name === 'Refused' || status === 404 || status === 400 || attempt === times) throw error;
-        await pause(700 * 2 ** (attempt - 1));
+  async patiently(ask, times = 6) {
+    if (this.running >= AT_ONCE) await new Promise((next) => { this.waiting.push(next); });
+    else this.running += 1;
+    try {
+      for (let attempt = 1; ; attempt++) {
+        const server = this.rpc;
+        try {
+          return await ask();
+        } catch (error) {
+          const status = error.response?.status;
+          if (error.name === 'Refused' || status === 404 || status === 400 || attempt === times) throw error;
+          // Only the first of several failed questions moves on to the next server.
+          if (server === this.rpc) this.servers.push(this.servers.shift());
+          await pause(500 * 2 ** (attempt - 1));
+        }
       }
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.running -= 1;
     }
   }
 

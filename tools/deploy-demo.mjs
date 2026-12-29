@@ -1,7 +1,8 @@
-// npm run deploy:demo     Two tokens on testnet, one behind Drawbridge, one not.
+// npm run deploy:demo     A token on testnet behind Drawbridge, linked to Axelar,
+// and the hacked bridge that the page uses.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { Asset, Operation } from '@stellar/stellar-sdk';
+import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import * as axelar from './axelar.mjs';
 import { deployAsset, drawbridgeArgs, hashOf, upload } from './deployment.mjs';
@@ -17,47 +18,41 @@ const say = (...words) => console.log(new Date().toISOString().slice(11, 19), ..
 const out = { network: 'testnet', transactions: {} };
 const note = (name, hash) => { out.transactions[name] = hash; say(name, chain.link(hash)); };
 
-const [owner, openIssuer, safeIssuer, holder] = await Promise.all(
-  [1, 2, 3, 4].map(() => chain.newAccount()),
-);
+const [owner, issuer, holder, first] = await Promise.all([1, 2, 3, 4].map(() => chain.newAccount()));
+const guardians = [first, Keypair.random()];
 mkdirSync(new URL('.secrets', root), { recursive: true });
 writeFileSync(new URL('.secrets/demo.json', root), JSON.stringify({
-  owner: owner.secret(), openIssuer: openIssuer.secret(), safeIssuer: safeIssuer.secret(), holder: holder.secret(),
+  owner: owner.secret(), issuer: issuer.secret(), holder: holder.secret(), guardians: guardians.map((g) => g.secret()),
 }, null, 2), { mode: 0o600 });
 
-const open = new Asset('OPEN', openIssuer.publicKey());
-const safe = new Asset('SAFE', safeIssuer.publicKey());
-[out.open, out.safe] = (await Promise.all([
-  deployAsset(chain, openIssuer, open), deployAsset(chain, safeIssuer, safe),
+const safe = new Asset('SAFE', issuer.publicKey());
+const [contract] = await Promise.all([
+  deployAsset(chain, issuer, safe),
   chain.send(holder, Operation.changeTrust({ asset: safe })),
-  (async () => { for (const name of ['drawbridge', 'demo_bridge', 'demo_desk']) await upload(chain, owner, name); })(),
-])).slice(0, 2).map((contract, i) => ({ asset: [open, safe][i].toString(), contract }));
-say('tokens and code are there');
-
-const desk = await chain.deploy(owner, hashOf('demo_desk'));
-const drawbridge = await chain.deploy(owner, hashOf('drawbridge'), drawbridgeArgs({
-  token: out.safe.contract, owner: owner.publicKey(), guardian: desk,
-}));
-const bridge = await chain.deploy(owner, hashOf('demo_bridge'), [
-  arg.address(out.open.contract), arg.address(drawbridge),
+  (async () => { for (const name of ['drawbridge', 'demo_bridge']) await upload(chain, owner, name); })(),
 ]);
-Object.assign(out, { drawbridge, desk, bridge });
-await chain.call(owner, desk, 'link', arg.address(drawbridge));
-await chain.call(owner, drawbridge, 'set_limit', arg.address(bridge), arg.i128(1_000n * UNIT));
-await chain.call(openIssuer, out.open.contract, 'set_admin', arg.address(bridge));
-await chain.send(safeIssuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '500' }));
+out.safe = { asset: safe.toString(), contract };
+const bridge = await chain.deploy(owner, hashOf('demo_bridge'));
+const drawbridge = await chain.deploy(owner, hashOf('drawbridge'), drawbridgeArgs({
+  token: contract,
+  owner: owner.publicKey(),
+  guardians: guardians.map((g) => g.publicKey()),
+  bridges: [{ bridge, limit: 1_000n * UNIT }],
+}));
+Object.assign(out, { drawbridge, bridge });
+await chain.send(issuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '500' }));
 say('contracts are there');
 
 const salt = randomBytes(32);
-out.axelar = await axelar.register(chain, owner, drawbridge, salt);
+out.axelar = { ...await axelar.register(chain, owner, drawbridge, salt), holder: holder.publicKey() };
 await chain.call(owner, drawbridge, 'set_limit', arg.address(out.axelar.manager), arg.i128(100n * UNIT));
 
-const unlocked = await chain.send(safeIssuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '1' }));
+const unlocked = await chain.send(issuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '1' }));
 note('issuer key can mint before the lock', unlocked.hash);
-const locked = await lock(chain, safeIssuer, safe, drawbridge);
+const locked = await lock(chain, issuer, safe, drawbridge);
 note('issuer locked', locked.hash);
 try {
-  await chain.send(safeIssuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '1' }));
+  await chain.send(issuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '1' }));
   throw new Error('The locked issuer still mints');
 } catch (error) {
   if (!/Refused/.test(error.message)) throw error;

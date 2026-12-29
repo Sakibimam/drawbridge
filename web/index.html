@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drawbridge</title>
-<meta name="description" content="The safety lock between a bridge and a Stellar token. Hack the bridge yourself on testnet.">
+<title>Drawbridge: how many ways can someone print your token?</title>
+<meta name="description" content="Paste any Stellar token and see every way to print it, how much, and who can. Then close the doors.">
 <meta name="theme-color" content="#d5e1e3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
@@ -12,50 +12,84 @@
 <body>
 <header>
   <p class="name">Drawbridge</p>
-  <h1>When a bridge is hacked, it can print your token. Drawbridge stops the print.</h1>
+  <h1>How many ways can someone print your token?</h1>
+  <p class="lead">And how much before anything stops them? Check any token on Stellar.</p>
+  <form id="ask" role="search">
+    <label for="asset">Token name, CODE:ISSUER or contract address</label>
+    <div class="field">
+      <input id="asset" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="USDC">
+      <button>Check</button>
+    </div>
+    <ul id="choices" aria-label="Tokens with that name"></ul>
+  </form>
+  <p class="examples">Try
+    <button class="plain" type="button" data-asset="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>,
+    <button class="plain" type="button" data-asset="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>,
+    <button class="plain" type="button" data-asset="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button> or
+    <button class="plain" type="button" data-asset="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>.
+    Or <a href="#trial">break one yourself</a>.</p>
 </header>
 
 <main>
-  <section class="stage" aria-label="Two tokens on one hacked bridge">
-    <article class="lane" id="open">
-      <h2>Without Drawbridge</h2>
-      <div class="scene"></div>
-      <p class="result"><strong>0 OPEN</strong> <span>in your account</span></p>
-    </article>
-    <article class="lane" id="safe">
-      <h2>With Drawbridge</h2>
-      <div class="scene"></div>
-      <p class="result"><strong>0 SAFE</strong> <span>in your account</span></p>
-    </article>
-  </section>
+  <section id="answer" aria-live="polite" aria-label="Result"></section>
 
-  <section class="desk">
-    <p id="say" role="status">Making you a test account. No wallet needed.</p>
-    <button id="act" disabled>Hack the bridge</button>
+  <section id="trial" aria-label="Break a token yourself">
+    <h2>Print a token yourself, then stop it</h2>
+    <p class="lead">You get your own test token. Its main key is locked, and it can still be printed in four ways. No wallet needed, and no real money.</p>
+    <div id="stage">
+      <div id="scene"></div>
+      <p class="loot"><span>The thief has</span> <strong id="loot">0 MYCOIN</strong></p>
+    </div>
+    <div class="desk">
+      <p id="say" role="status">Everything here happens on Stellar's testnet, with real transactions.</p>
+      <button id="act">Make my test token</button>
+    </div>
+    <h3 id="trial-verdict"></h3>
+    <div id="trial-doors"></div>
     <ol id="receipts" aria-label="Your transactions"></ol>
   </section>
 
   <section class="text">
-    <h2>What you just used</h2>
-    <p>Both tokens are real Stellar assets on testnet. One contract plays the hacked bridge and sends the same forged message to both, in one transaction. The Axelar step uses Axelar's own testnet, not a copy.</p>
-    <p>Drawbridge holds the asset's admin role, so each bridge must mint through it. Each bridge has its own limit. A mint over the limit is held, and the bridge's message still completes. If nobody reacts, a mint larger than the limit stays held for good.</p>
+    <h2>Check, close, hold</h2>
+    <p><strong>Check.</strong> A Stellar token can be printed by its issuer's keys, by leftovers such as open sales and spending permissions, and by contracts. The checker reads all of them. It says "we cannot tell" when it cannot.</p>
+    <p><strong>Close.</strong> One setup gives the token to a Drawbridge contract, closes every other way, locks the issuer and checks again.</p>
+    <p><strong>Hold.</strong> Each bridge gets a limit per day, and three times that per week. A mint over the limit is held, so the bridge's message is not lost. Any guardian can cancel it, which also pauses that bridge. Guardians can never print.</p>
 
-    <h2>Recorded on Axelar</h2>
-    <p>A held Axelar transfer needs more SAFE than this page gives you, so we recorded one. The limit for Axelar is 100 SAFE a day.</p>
+    <h2>What we found on mainnet</h2>
+    <p id="found"></p>
+    <p>Bridges are the larger question. Several bridged tokens have no limit set on Stellar, and others have one that is larger than everything that exists. Limits on other chains may still apply.</p>
+
+    <h2>With a real bridge</h2>
+    <p>The hacked bridge above is our own demo contract. This one is not: the SAFE token is connected to Axelar's testnet, whose code we did not change. It sends one coin to Axelar and back to Stellar.</p>
+    <button id="axelar-act" type="button">Send 1 SAFE through Axelar</button>
+    <p id="axelar-say" role="status"></p>
+    <ol id="axelar-receipts" aria-label="Your Axelar transactions"></ol>
+    <p>We recorded two transfers against a limit of 100 SAFE a day:</p>
     <ul id="recorded"></ul>
 
-    <h2>The old key</h2>
-    <p>A Stellar issuer can still mint with its own key after a contract takes over. Our setup finds that key, extra signers, open offers and allowances, closes them, and checks again.</p>
-    <ul id="lock"></ul>
+    <h2>Waiting for a held transfer?</h2>
+    <p>See when it can arrive. The form shows our recorded transfer of 150 SAFE.</p>
+    <form id="status">
+      <label for="held-drawbridge">Drawbridge contract</label>
+      <input id="held-drawbridge" autocomplete="off" spellcheck="false">
+      <label for="held-address">Your address</label>
+      <input id="held-address" autocomplete="off" spellcheck="false">
+      <button>Show my transfers</button>
+    </form>
+    <div id="held" role="status"></div>
 
     <h2>Limits you should know</h2>
     <ul>
+      <li>A hacked bridge can still print up to its limit. Drawbridge caps the loss, it does not remove it.</li>
       <li>LayerZero is untested live. Only our unit tests make its call.</li>
-      <li>The Axelar transfer goes from Stellar to Axelar's hub and back to Stellar.</li>
-      <li>A hacked bridge can still mint up to its limit. Drawbridge caps the loss, it does not remove it.</li>
+      <li>Public servers forget events after about 7 days, so an old spending permission can stay unseen. The checker says so.</li>
       <li>The contract has had no outside audit. It runs on testnet only.</li>
     </ul>
-    <h2>Contracts</h2>
+
+    <h2>Built on the work of others</h2>
+    <p><a href="https://github.com/mikemoulder/ceiling" target="_blank" rel="noopener">Ceiling</a> described an issuer's leftover ways to mint before us. <a href="https://www.xerc20.com" target="_blank" rel="noopener">xERC20</a> gave each bridge its own limit first, on Ethereum. The README names everybody.</p>
+
+    <h2>Contracts on testnet</h2>
     <ul id="contracts"></ul>
   </section>
 </main>

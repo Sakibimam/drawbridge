@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Address, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { ITS } from './axelar.mjs';
 import { Chain, UNIT, arg } from './chain.mjs';
+import { check as examine } from './check.mjs';
 import { hashOf } from './deployment.mjs';
 import { issuerPaths, leftOpen, parseAsset, readIssuer } from './issuer.mjs';
 
@@ -30,6 +31,12 @@ await Promise.all([
     await chain.read(demo.safe.contract, 'admin') === demo.drawbridge)),
   check('The issuer of SAFE has no way left to mint', async () => (
     leftOpen(issuerPaths(await readIssuer(chain, safe))).length === 0)),
+  check('The checker finds two bridges with a limit, and changes that have to wait', async () => {
+    const { counts } = await examine(chain, demo.safe.asset);
+    return counts.open === 0 && counts.unknown === 0 && counts.capped === 2 && counts.delayed === 1;
+  }),
+  check('The held 150 SAFE need the issuer, because they are over the limit', async () => (
+    (await chain.read(demo.drawbridge, 'outlook', arg.u32(demo.axelar.hold)))[0] === 'NeedsOwner')),
   check('Before the lock the issuer\'s own key could mint', async () => (
     (await transaction('issuer key can mint before the lock')).successful)),
   check('Axelar itself says that its token is Drawbridge', async () => (

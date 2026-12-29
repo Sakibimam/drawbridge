@@ -32,7 +32,7 @@ const HACKED = {
   id: 'minter',
   name: 'The bridge',
   state: 'open',
-  text: 'A message from another chain creates units. No limit is set. This demo bridge is hacked: it believes anybody.',
+  text: 'A message from another chain prints new coins. No limit is set. This demo bridge is hacked: it believes anybody.',
 };
 
 /** All paths that lead through the contract `id`. */
@@ -44,6 +44,8 @@ export async function contractPaths(chain, id, ctx) {
   const face = await interfaceOf(chain, id, instance.hash);
   const has = (...names) => names.every((name) => face.functions.has(name));
   const me = { chain, id, instance, face, has, ctx };
+  const newCode = face.replaceable ? replacing(me) : null;
+  newCode?.catch(() => {}); // handled below, after the slower part
 
   let paths;
   if (has('in_control', 'room', 'bridges')) paths = await drawbridge(me);
@@ -58,7 +60,7 @@ export async function contractPaths(chain, id, ctx) {
   } else paths = [unreadable(me)];
 
   if (!KNOWN[instance.hash]) paths = paths.map(doubt);
-  if (face.replaceable) paths.push(await replacing(me));
+  if (newCode) paths.push(await newCode);
   return paths;
 }
 
@@ -143,12 +145,15 @@ function unreadable({ id, face }) {
 /** LayerZero's role manager and contracts with the same functions. */
 async function roleManager(me) {
   const { chain, id } = me;
-  const paths = (await Promise.all((await members(chain, id, 'MINTER_ROLE')).filter(Boolean)
+  const minters = async () => (await Promise.all((await members(chain, id, 'MINTER_ROLE')).filter(Boolean)
     .map((minter) => minterPaths(me, minter)))).flat();
-  const role = await ask(chain, id, 'get_role_admin', symbol('MINTER_ROLE'));
-  const admins = role ? (await members(chain, id, role)).filter(Boolean) : [];
-  const boss = await granterOf(me, 'MINTER_ROLE', [...admins, ...await candidates(me)]);
-  return [...paths, await appoint(chain, boss)];
+  const appointing = async () => {
+    const role = await ask(chain, id, 'get_role_admin', symbol('MINTER_ROLE'));
+    const admins = role ? (await members(chain, id, role)).filter(Boolean) : [];
+    return appoint(chain, await granterOf(me, 'MINTER_ROLE', [...admins, ...await candidates(me)]));
+  };
+  const [paths, last] = await Promise.all([minters(), appointing()]);
+  return [...paths, last];
 }
 
 async function appoint(chain, boss, extra = '') {
@@ -313,7 +318,7 @@ async function layerzero(chain, bridge, ctx) {
     return {
       state: NO_LIMIT,
       lanes,
-      text: `A message from ${from} creates units.${free.length === lanes.length ? ' No limit is set on Stellar.' : ` No limit is set for ${free.length} of them.`}`,
+      text: `A message from ${from} prints new ${ctx.code}.${free.length === lanes.length ? ' No limit is set on Stellar.' : ` No limit is set for ${free.length} of them.`}`,
     };
   }
   const seconds = lanes[0].seconds;
@@ -324,7 +329,7 @@ async function layerzero(chain, bridge, ctx) {
     state: 'capped',
     lanes,
     most,
-    text: `A message from ${from} creates units. The bridge stops at ${units(amount, ctx.decimals)} per ${duration(most.seconds)}. A mint above that fails and has to be sent again.`,
+    text: `A message from ${from} prints new ${ctx.code}. The bridge stops at ${units(amount, ctx.decimals)} per ${duration(most.seconds)}. A mint above that fails and has to be sent again.`,
   };
 }
 
@@ -341,15 +346,15 @@ async function axelar(chain, manager, token, ctx) {
     tokenId = entry && Uint8Array.from(entry.id.slice(2).match(/../g), (pair) => parseInt(pair, 16));
   }
   if (!tokenId || await ask(chain, service, 'deployed_token_manager', arg.bytes(tokenId)) !== manager) {
-    return { state: 'unknown', text: 'Axelar creates units when a message arrives. We could not find its limit.' };
+    return { state: 'unknown', text: `Axelar prints new ${ctx.code} when a message arrives. We could not find its limit.` };
   }
   const limit = await ask(chain, service, 'flow_limit', arg.bytes(tokenId));
   return limit === undefined || limit === null
-    ? { state: NO_LIMIT, tokenId: hex(tokenId), text: 'A message from another chain creates units. No limit is set on Stellar.' }
+    ? { state: NO_LIMIT, tokenId: hex(tokenId), text: `A message from another chain prints new ${ctx.code}. No limit is set on Stellar.` }
     : {
       state: 'capped',
       tokenId: hex(tokenId),
       most: { amount: limit, seconds: AXELAR_PERIOD },
-      text: `A message from another chain creates units. Axelar stops at ${units(limit, ctx.decimals)} per 6 hours. A mint above that fails and has to be sent again.`,
+      text: `A message from another chain prints new ${ctx.code}. Axelar stops at ${units(limit, ctx.decimals)} per 6 hours. A mint above that fails and has to be sent again.`,
     };
 }

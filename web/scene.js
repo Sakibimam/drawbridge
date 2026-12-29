@@ -1,5 +1,5 @@
-// One bascule bridge, drawn once and used for both tokens. CSS moves the parts.
-export const scene = `
+// One bascule bridge. CSS moves the parts.
+const drawing = `
 <svg viewBox="0 0 360 122" aria-hidden="true">
   <rect class="water" y="104" width="360" height="28"/>
   <path class="ripple" d="M14 116h34M88 114h22M200 117h24M300 115h40M160 111h26"/>
@@ -19,3 +19,16 @@ export const scene = `
     <circle cx="16" cy="69" r="5"/><circle cx="54" cy="69" r="5"/><circle cx="80" cy="69" r="5"/>
   </g>
 </svg>`;
+
+/** Returns `show(state, cargo)`. States: waiting, crossed, held, back or none. */
+export function scene(place) {
+  place.innerHTML = drawing;
+  return (state, cargo) => {
+    const truck = place.querySelector('.truck');
+    if (cargo !== undefined) place.querySelector('text').textContent = cargo;
+    truck.classList.toggle('drive', Boolean(state));
+    place.classList.remove('waiting', 'crossed', 'held', 'back');
+    truck.getBoundingClientRect(); // applies the start position before it moves
+    if (state) place.classList.add(state);
+  };
+}

@@ -116,7 +116,7 @@ function offerAndAllowance(offers, allowances, code) {
       state: allowances.complete ? 'closed' : 'unknown',
       text: allowances.complete
         ? 'There is none.'
-        : `None was given since ${allowances.since.toISOString().slice(0, 10)}. Public servers forget older ones, and one can live for half a year.`,
+        : `None was given since ${allowances.since.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Public servers forget older ones, and one can live for half a year.`,
     });
   }
   return paths;
