@@ -36,7 +36,7 @@ h1 { font-size: clamp(1.4rem, 5.6vw, 2.75rem); font-weight: 800; line-height: 1.
 .brace { fill: none; stroke: var(--river); stroke-width: 3; }
 .lamp { fill: var(--passed); }
 .gate path { stroke: var(--river); stroke-width: 4; }
-.gate .bar { stroke: var(--barrier); stroke-width: 5; stroke-dasharray: 7 4; transform: rotate(80deg); transform-origin: 112px 54px; transition: transform 0.5s; }
+.gate .bar { stroke: var(--barrier); stroke-width: 5; stroke-dasharray: 7 4; transform: rotate(80deg); transform-origin: 134px 54px; transition: transform 0.5s; }
 .leaf { transform-origin: 240px 78px; transition: transform 1.1s cubic-bezier(0.3, 0, 0.2, 1); }
 .truck { transform: translateX(-100px); }
 .truck text { font: 700 13px 'Overpass Variable', sans-serif; fill: var(--paper); text-anchor: middle; }
@@ -46,10 +46,9 @@ h1 { font-size: clamp(1.4rem, 5.6vw, 2.75rem); font-weight: 800; line-height: 1.
 #open .gate { display: none; }
 
 .truck.drive { transition: transform 1.6s cubic-bezier(0.35, 0, 0.3, 1); }
-.lane.waiting .truck { transform: translateX(-28px); }
+.lane.waiting .truck, .lane.held .truck { transform: translateX(8px); }
 .lane.crossed .truck { transform: translateX(264px); }
-.lane.held .truck { transform: translateX(-9px); }
-.lane.held .leaf { transform: rotate(52deg); }
+.lane.held .leaf { transform: rotate(47deg); }
 .lane.held .bar { transform: none; }
 .lane.held .lamp { fill: var(--forged); }
 

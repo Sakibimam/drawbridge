@@ -15,14 +15,14 @@ let holdId;
 
 const say = (text) => { $('#say').textContent = text; };
 
-/** Moves a lane's truck. States: waiting, crossed, held, or none. */
+/** Moves a lane's truck. States: waiting, crossed, held, back, or none. */
 function show(name, state, { cargo, forged } = {}) {
   const lane = lanes[name];
   const truck = lane.querySelector('.truck');
   if (cargo) lane.querySelector('text').textContent = cargo;
   if (forged !== undefined) lane.classList.toggle('forged', forged);
   truck.classList.toggle('drive', Boolean(state));
-  lane.classList.remove('waiting', 'crossed', 'held');
+  lane.classList.remove('waiting', 'crossed', 'held', 'back');
   truck.getBoundingClientRect(); // applies the start position before it moves
   if (state) lane.classList.add(state);
 }
@@ -35,6 +35,9 @@ async function showBalances() {
   lanes.safe.querySelector('strong').textContent = `${units(safe)} SAFE`;
   return { open, safe };
 }
+
+/** The words next to the SAFE balance. */
+const note = (text) => { lanes.safe.querySelector('.result span').textContent = text; };
 
 function link(text, href) {
   const a = document.createElement('a');
@@ -89,6 +92,7 @@ async function hack() {
   show('open', 'crossed');
   lanes.open.classList.add('robbed');
   show('safe', 'held');
+  note(`${units(hold.amount)} held`);
   receipt(`You forged ${units(hold.amount)} units for both tokens`, hash);
   say(`OPEN printed the money. SAFE did not: ${units(hold.amount)} is held. Now you are the issuer.`);
   offer('Cancel the forged mint', cancel);
@@ -99,7 +103,8 @@ async function cancel() {
   const { hash } = await chain.call(me, demo.desk, 'cancel', arg.address(me.publicKey()), arg.u32(holdId));
   const hold = await chain.read(demo.drawbridge, 'held', arg.u32(holdId));
   if (!hold.cancelled) throw new Error('Not cancelled');
-  show('safe', 'waiting');
+  show('safe', 'back');
+  note('in your account');
   receipt('You cancelled the forged SAFE', hash);
   say('Cancelled. The SAFE was never created. Now an honest transfer: 1 SAFE through the real Axelar network.');
   offer('Send 1 SAFE through Axelar', overAxelar);
@@ -140,6 +145,7 @@ async function overAxelar() {
     say('Your 1 SAFE arrived. Axelar minted it through Drawbridge, with Axelar\'s own code unchanged.');
   } else {
     show('safe', 'held');
+    note('1 held');
     receipt('Drawbridge held your transfer', end.hash);
     say('Other visitors used up Axelar\'s limit for today, so Drawbridge holds your 1 SAFE until there is room.');
   }
@@ -148,6 +154,7 @@ async function overAxelar() {
     lanes.open.classList.remove('robbed');
     show('open');
     show('safe');
+    note('in your account');
     lanes.open.querySelector('strong').textContent = '0 OPEN';
     lanes.safe.querySelector('strong').textContent = '0 SAFE';
     button.textContent = 'Hack the bridge';

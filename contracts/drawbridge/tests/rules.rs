@@ -130,7 +130,10 @@ fn the_asset_can_move_to_another_contract_after_a_wait() {
     let id = w.gate.propose(&Change::HandOver(next.clone()));
     w.wait(WAIT);
     w.gate.apply(&id);
-    assert_eq!(StellarAssetClient::new(&w.env, &w.token.address).admin(), next);
+    assert_eq!(
+        StellarAssetClient::new(&w.env, &w.token.address).admin(),
+        next
+    );
     assert!(!w.gate.in_control());
 }
 
@@ -138,7 +141,13 @@ fn the_asset_can_move_to_another_contract_after_a_wait() {
 fn unsafe_setups_are_refused() {
     let w = World::new();
     let deploy = |token: &Address, guardian: &Address, window: u64, wait: u64| {
-        let args = (token.clone(), w.owner.clone(), guardian.clone(), window, wait);
+        let args = (
+            token.clone(),
+            w.owner.clone(),
+            guardian.clone(),
+            window,
+            wait,
+        );
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             w.env.register(Drawbridge, args)
         }))
@@ -146,7 +155,10 @@ fn unsafe_setups_are_refused() {
     };
     let token = &w.token.address;
     assert!(deploy(token, &w.guardian, DAY, WAIT));
-    assert!(!deploy(&w.gate.address, &w.guardian, DAY, WAIT), "not an asset");
+    assert!(
+        !deploy(&w.gate.address, &w.guardian, DAY, WAIT),
+        "not an asset"
+    );
     assert!(!deploy(token, &w.owner, DAY, WAIT), "owner is guardian");
     assert!(!deploy(token, &w.guardian, 0, WAIT), "no window");
     assert!(!deploy(token, &w.guardian, 25, WAIT), "uneven window");

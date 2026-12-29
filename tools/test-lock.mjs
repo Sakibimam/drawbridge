@@ -64,9 +64,7 @@ async function steal({ issuer, thief, second, secret, asset, token }) {
   return open;
 }
 
-const deployer = await chain.newAccount();
-const wasmHash = await upload(chain, deployer, 'drawbridge');
-const hash = Buffer.from(wasmHash ?? await import('./deployment.mjs').then((d) => createHash('sha256').update(d.wasm('drawbridge')).digest()));
+const hash = await upload(chain, await chain.newAccount(), 'drawbridge');
 
 await Promise.all([
   (async () => {

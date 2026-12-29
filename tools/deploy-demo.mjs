@@ -1,10 +1,10 @@
 // npm run deploy:demo     Two tokens on testnet, one behind Drawbridge, one not.
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Asset, Operation } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import * as axelar from './axelar.mjs';
-import { deployAsset, drawbridgeArgs, upload, wasm } from './deployment.mjs';
+import { deployAsset, drawbridgeArgs, hashOf, upload } from './deployment.mjs';
 import { lock } from './issuer.mjs';
 
 // The link needs a token on another chain. This one was made by somebody else for
@@ -16,7 +16,6 @@ const root = new URL('../', import.meta.url);
 const say = (...words) => console.log(new Date().toISOString().slice(11, 19), ...words);
 const out = { network: 'testnet', transactions: {} };
 const note = (name, hash) => { out.transactions[name] = hash; say(name, chain.link(hash)); };
-const hashOf = (name) => createHash('sha256').update(wasm(name)).digest();
 
 const [owner, openIssuer, safeIssuer, holder] = await Promise.all(
   [1, 2, 3, 4].map(() => chain.newAccount()),

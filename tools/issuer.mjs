@@ -61,12 +61,11 @@ async function openOffers(chain, asset) {
 }
 
 async function openAllowances(chain, issuer, contract) {
-  const { oldestLedger, oldestLedgerCloseTime } = await chain.rpc.getHealth()
-    .then(async (health) => ({
-      oldestLedger: health.oldestLedger,
-      oldestLedgerCloseTime: Date.now() / 1000
-        - (health.latestLedger - health.oldestLedger) * 5,
-    }));
+  const { oldestLedger, latestLedger } = await chain.rpc.getHealth();
+  // The server drops old ledgers while we read, so keep a distance.
+  const startLedger = oldestLedger + 50;
+  // Ledgers take 5 seconds or more, so this is never too early.
+  const since = new Date(Date.now() - (latestLedger - startLedger) * 5000);
   const topic = [
     nativeToScVal('approve', { type: 'symbol' }).toXDR('base64'),
     arg.address(issuer).toXDR('base64'),
@@ -74,7 +73,7 @@ async function openAllowances(chain, issuer, contract) {
   ];
   const spenders = new Set();
   let request = {
-    startLedger: oldestLedger + 50,
+    startLedger,
     filters: [{ type: 'contract', contractIds: [contract], topics: [topic] }],
     limit: 1000,
   };
@@ -93,7 +92,7 @@ async function openAllowances(chain, issuer, contract) {
     const amount = await chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender));
     if (amount > 0n) open.push({ spender, amount });
   }
-  return { open, since: new Date(oldestLedgerCloseTime * 1000) };
+  return { open, since };
 }
 
 async function isYounger(chain, issuer, since) {

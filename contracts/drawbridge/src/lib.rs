@@ -62,10 +62,7 @@ impl Drawbridge {
         // Only the network's own asset code is accepted, so the token cannot
         // call back or lie. The native asset has that code but no admin.
         if token.executable() != Some(Executable::StellarAsset)
-            || !matches!(
-                StellarAssetClient::new(&env, &token).try_admin(),
-                Ok(Ok(_))
-            )
+            || !matches!(StellarAssetClient::new(&env, &token).try_admin(), Ok(Ok(_)))
         {
             return Err(Error::NotAnAsset);
         }

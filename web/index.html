@@ -38,7 +38,7 @@
   <section class="text">
     <h2>What you just used</h2>
     <p>Both tokens are real Stellar assets on testnet. One contract plays the hacked bridge and sends the same forged message to both, in one transaction. The Axelar step uses Axelar's own testnet, not a copy.</p>
-    <p>Drawbridge holds the asset's admin role, so each bridge must mint through it. Each bridge has its own limit. A mint over the limit is held, and the bridge's message still completes. If nobody reacts, the forged mint stays held for good.</p>
+    <p>Drawbridge holds the asset's admin role, so each bridge must mint through it. Each bridge has its own limit. A mint over the limit is held, and the bridge's message still completes. If nobody reacts, a mint larger than the limit stays held for good.</p>
 
     <h2>Recorded on Axelar</h2>
     <p>A held Axelar transfer needs more SAFE than this page gives you, so we recorded one. The limit for Axelar is 100 SAFE a day.</p>
@@ -48,10 +48,11 @@
     <p>A Stellar issuer can still mint with its own key after a contract takes over. Our setup finds that key, extra signers, open offers and allowances, closes them, and checks again.</p>
     <ul id="lock"></ul>
 
-    <h2>What is not proven</h2>
+    <h2>Limits you should know</h2>
     <ul>
       <li>LayerZero is untested live. Only our unit tests make its call.</li>
       <li>The Axelar transfer goes from Stellar to Axelar's hub and back to Stellar.</li>
+      <li>A hacked bridge can still mint up to its limit. Drawbridge caps the loss, it does not remove it.</li>
       <li>The contract has had no outside audit. It runs on testnet only.</li>
     </ul>
     <h2>Contracts</h2>

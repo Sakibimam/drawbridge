@@ -1,6 +1,6 @@
 // Everything that talks to a Stellar network. Runs in Node and in the browser.
 import {
-  Address, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder,
+  Account, Address, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder,
   nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 
@@ -116,7 +116,6 @@ export class Chain {
 
   /** Reads without signing or paying. Any funded account can be the source. */
   async read(contract, name, ...args) {
-    const { Account } = await import('@stellar/stellar-sdk');
     const source = new Account(Keypair.fromRawEd25519Seed(new Uint8Array(32)).publicKey(), '0');
     const tx = new TransactionBuilder(source, {
       fee: '100',

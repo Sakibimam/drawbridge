@@ -234,11 +234,13 @@ fn a_stolen_guardian_key_creates_nothing() {
                 sub_invokes: &[],
             },
         }]);
-        let result = w.env.try_invoke_contract::<soroban_sdk::Val, soroban_sdk::Error>(
-            &w.gate.address,
-            &soroban_sdk::Symbol::new(&w.env, name),
-            args,
-        );
+        let result = w
+            .env
+            .try_invoke_contract::<soroban_sdk::Val, soroban_sdk::Error>(
+                &w.gate.address,
+                &soroban_sdk::Symbol::new(&w.env, name),
+                args,
+            );
         assert!(result.is_err(), "{name}");
     }
 }
@@ -288,4 +290,37 @@ fn the_setup_shortcut_ends_when_drawbridge_takes_control() {
     let admin = soroban_sdk::token::StellarAssetClient::new(&w.env, &w.token.address);
     admin.set_admin(&w.gate.address);
     assert!(w.gate.set_limit(bridge, &9_000).is_some());
+}
+
+/// No mocked signatures here: a bridge contract is recognised because it is the
+/// one that calls, exactly as with the real Axelar and LayerZero contracts.
+#[test]
+fn a_bridge_contract_signs_by_calling() {
+    let w = World::new();
+    w.env.set_auths(&[]);
+    w.axelar(400);
+    w.layerzero.credit(&w.holder, &300);
+    assert_eq!(w.balance(), 700);
+    // A contract that is not a bridge can name one, but not sign for it.
+    let stranger = w.env.register(FakeAxelarManager, ());
+    let stranger = FakeAxelarManagerClient::new(&w.env, &stranger);
+    assert!(stranger.try_give(&w.gate.address, &w.holder, &1).is_err());
+}
+
+#[test]
+fn a_mint_that_cannot_arrive_uses_up_nothing() {
+    let w = World::new();
+    // A classic account without a trustline for this asset.
+    let nobody = Address::from_str(
+        &w.env,
+        "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+    );
+    let bridge = &w.axelar.address;
+    assert!(w.gate.try_mint_from(bridge, &nobody, &LIMIT).is_err());
+    assert_eq!(w.gate.room(bridge).unwrap().room, LIMIT);
+    w.gate.mint_from(bridge, &nobody, &(LIMIT + 1));
+    w.gate.approve(&1);
+    w.wait(WAIT);
+    assert!(w.gate.try_release(&1).is_err());
+    assert!(w.gate.held(&1).is_some(), "still there for a later try");
 }
