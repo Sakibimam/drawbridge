@@ -4,7 +4,7 @@
 // The four leftovers (signers, offers, allowances, hash signers) were described
 // before us by Ceiling, https://github.com/mikemoulder/ceiling. This is our own
 // implementation.
-import { Asset, Operation, scValToNative, nativeToScVal } from '@stellar/stellar-sdk';
+import { Asset, Operation, StrKey, scValToNative, nativeToScVal } from '@stellar/stellar-sdk';
 import { arg } from './chain.mjs';
 
 export function parseAsset(text) {
@@ -155,8 +155,8 @@ export async function lock(chain, issuer, asset, drawbridge, report = () => {}) 
 function signerOf(key, type) {
   switch (type) {
     case 'ed25519_public_key': return { ed25519PublicKey: key };
-    case 'sha256_hash': return { sha256Hash: key };
-    case 'preauth_tx': return { preAuthTx: key };
+    case 'sha256_hash': return { sha256Hash: StrKey.decodeSha256Hash(key) };
+    case 'preauth_tx': return { preAuthTx: StrKey.decodePreAuthTx(key) };
     case 'ed25519_signed_payload': return { ed25519SignedPayload: key };
     default: throw new Error(`Unknown signer type ${type}`);
   }

@@ -88,7 +88,7 @@ export class Chain {
     });
     list.forEach((operation) => builder.addOperation(operation));
     let tx = builder.setTimeout(90).build();
-    if (list[0].body().switch().name === 'invokeHostFunction') {
+    if (tx.operations[0].type === 'invokeHostFunction') {
       const simulated = await this.rpc.simulateTransaction(tx);
       if (simulated.error) throw new Refused(simulated.error);
       tx = rpc.assembleTransaction(tx, simulated).build();
@@ -100,7 +100,7 @@ export class Chain {
       sent = await this.rpc.sendTransaction(tx);
     }
     if (sent.status === 'ERROR') {
-      throw new Refused(`Refused by the network: ${sent.errorResult?.result().switch().name}`);
+      throw new Refused(`Refused by the network: ${sent.errorResult?.result?.type ?? 'unknown reason'}`);
     }
     const done = await this.rpc.pollTransaction(sent.hash, { attempts: 40 });
     if (done.status !== 'SUCCESS') throw new Refused(`${done.status}: ${this.link(sent.hash)}`);

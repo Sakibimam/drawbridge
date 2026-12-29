@@ -5,3 +5,4 @@ dist/
 *.key
 .env*
 .secrets/
+test_snapshots/
