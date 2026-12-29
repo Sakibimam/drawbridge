@@ -1,10 +1,14 @@
 # Drawbridge
 
-The safety lock between a bridge and a Stellar token.
+**How many ways can someone print your token? And how much before anything stops them?**
 
-When a bridge is hacked, the thief makes it mint tokens that nobody paid for. Drawbridge sits between the bridge and the token. It gives each bridge its own limit. A mint over the limit is **held, not failed**, and the issuer can cancel it.
+Drawbridge answers both questions for any token on Stellar. Then it closes the ways that should not be open.
 
-It is for anyone who issues a Stellar asset that a bridge can mint.
+- **Check.** Paste a token and see every way to print it, in plain words. No wallet.
+- **Close.** One setup closes the unsafe ways, puts each bridge under a limit and runs the check again.
+- **Hold.** A mint over the limit is held, not lost. Any guardian can cancel it, which also pauses that bridge. No guardian can ever print.
+
+It is for teams that issue a token on Stellar, above all if a bridge can mint it, and for everybody who wants to know what they hold.
 
 ## Run the demo
 
@@ -17,28 +21,54 @@ npm start
 
 The page opens at http://localhost:5173. `npm run phone` also prints an address for a phone on the same Wi-Fi.
 
-1. Press **Hack the bridge**. One transaction sends the same forged mint of 1,000,000 to two tokens. OPEN has no protection and prints it. SAFE is behind Drawbridge, which holds it.
-2. Press **Cancel the forged mint**. You act as the issuer. The units were never created.
-3. Press **Send 1 SAFE through Axelar**. This goes through the real Axelar testnet and takes about a minute.
+1. **Check a token.** Press USDC, or type any name. This reads Stellar's mainnet and sends nothing.
+2. **Hack one.** Press *Make my test token*. You get your own token on testnet. Its main key is locked, and you still print 4,000,000 in four ways.
+3. **Close the doors.** One button creates a Drawbridge for your token, closes the other ways and checks again.
+4. **Watch the same hack fail.** The same four thefts print 0. The stolen key and the spending permission are refused, and nobody sells any more. The bridge's forged mint is held, and you cancel it as a guardian.
 
-## Check our claims
+The whole round takes about 90 seconds. Every step is a real testnet transaction with a link.
+
+## What the check finds
+
+`npm run ways` reproduces each of these on testnet with a token whose main key is locked. The links are thefts that worked.
+
+| Way to print after the lock | Proof on testnet |
+| --- | --- |
+| A second key that was added to the issuer | [printed](https://stellar.expert/explorer/testnet/tx/c43237a5eccb728439385beb8d198dcbe51c51ca84eb10873a2b16630a748905) |
+| Two weak keys that are strong enough together | [printed](https://stellar.expert/explorer/testnet/tx/05f38c51463f72392730a6196ee3bf10d488347d865f137341b24854a2ee96e0) |
+| A key that can only change the rules, and then pays | [printed](https://stellar.expert/explorer/testnet/tx/bf3e80c39fbce311d55f5c0544dd9f34e109e1c252507d4becc4d9adf9d30263) |
+| A secret word that counts as a signature | [printed](https://stellar.expert/explorer/testnet/tx/beb884ec2029d646093c6f6fd3756efae16e2793b3d13c2ea0e32a6322575b75) |
+| A transaction that was approved before the lock | [printed](https://stellar.expert/explorer/testnet/tx/93250e4bbd7775c5168c62c3663f3145302f83a4ded5716d9c04407b7fbb0be7) |
+| A message that was signed before | [printed](https://stellar.expert/explorer/testnet/tx/69560592505cb3dd563b2053cbedeac05c307a0d306d5c7fe65f416ace02fbaf) |
+| An open sale by the issuer | [printed](https://stellar.expert/explorer/testnet/tx/ae0bfcaa2abe874eda14a80318b85a7f0dfbd17e85d311c8ac8f96a72b6f4590) |
+| A spending permission from the issuer | [printed](https://stellar.expert/explorer/testnet/tx/eb482efb270ea45624eb4dc8b5e7c412ac9300b6d1c681eeb0c60b02edbda3cd) |
+| Another account is the admin of the token contract | [printed](https://stellar.expert/explorer/testnet/tx/f10c5c6987af058d88236ccb5a21e39a7dda7a989b23a0a44e2792b3d4211c82) |
+| A contract is the admin and prints by its own rules | [printed](https://stellar.expert/explorer/testnet/tx/0d51371eaf7b8587f74899df99b48e8a627a9918e9e348ee5cea6f31bbb7488a) |
+| The code of that contract is replaced | [printed](https://stellar.expert/explorer/testnet/tx/cb06041ca67338b7c2c31d1edec6c9b3cb899245a8ee6a7943acc2b067b2bf71) |
+| The issuer was deleted, and its first key brings it back | [printed](https://stellar.expert/explorer/testnet/tx/07ca792ac646dbc6e4bf5cbd712e35608727eb2226e6d2b926d6a079085883c8) |
+
+It also tried four things that look dangerous and that the network refused: a payment signed by the main key before the lock, a contract call signed by it before the lock, a token contract that somebody creates after the lock, and thresholds of zero without any key.
+
+For contracts, the check reads who can mint, the limit of each bridge, who can lift that limit, who can add a minter, who can name another admin and who can replace the code. A limit that one key can lift is no limit, so both are shown. It knows the contracts of Circle, Paxos, LayerZero, Axelar and Solv, and Drawbridge, by the hash of their code. **When it does not know a contract, it says "we cannot tell".**
 
 ```
-npm run prove
+npm run check -- USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
+npm run check -- CODE:ISSUER --testnet
 ```
 
-This only reads testnet. It compares the deployed code with `artifacts/`, checks that the old key is locked, and checks these transactions:
+## What we found on mainnet
 
-| What happened on testnet | Transaction |
-|---|---|
-| The issuer's own key mints 1 SAFE by itself, before the lock | [ef5f2238…](https://stellar.expert/explorer/testnet/tx/ef5f22385e5bddfc42d43502bf676c0029231c937bcd9eed6baa572bcee66231) |
-| The issuer is locked | [270ff4de…](https://stellar.expert/explorer/testnet/tx/270ff4de4c00ecafc23b5db96df4deba61b2dd516ce9d08a3ec54eb4f6779e38) |
-| 5 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/51e15917b6c9b15cd42689740da3b3a1a5fbb23d406b075cc54c1d01e5a30637), under the limit: minted | [d2726528…](https://stellar.expert/explorer/testnet/tx/d2726528ed80291dfe67606fa5f086258953fcbf4f0fdb12209251642b93f4bd) |
-| 150 SAFE [sent over Axelar](https://stellar.expert/explorer/testnet/tx/2d67abc23dd984f04bdee7d9387afc31a5f8ef6bae9e0f3cf8314a121312370c), over the limit of 100: held, and Axelar's transaction still succeeds | [2542d307…](https://stellar.expert/explorer/testnet/tx/2542d307983204744cb18f5feafbe437c6dd88898025806063108dbb0aa06ff6) |
+On 2026-12-29 we read the 994 classic assets among the 1000 best rated on StellarExpert.
 
-Drawbridge on testnet: [`CBDJ5DAYQSTR6KR667ZK5WH6DK7IW2NZIOOWX267TFIQJUBAVUF5GDPN`](https://stellar.expert/explorer/testnet/contract/CBDJ5DAYQSTR6KR667ZK5WH6DK7IW2NZIOOWX267TFIQJUBAVUF5GDPN). All other addresses are in [`deployments/testnet.json`](deployments/testnet.json).
+- **542 of 994** have an issuer whose own keys can still print any amount. For 490, one key is enough.
+- **445** issuers are locked. We checked 442 of them in full, and for 432 nobody can print any more by any way that we know. Forgotten leftovers are rare.
+- **Bridges are the larger question.** We recognised a bridge that may mint for 11 tokens. For 6, no limit is set on Stellar. For 2 more, the limit is larger than everything that exists.
 
-## How it works
+These are facts from the ledger, not judgements. One key can be shared by several people, an issuer that can print is normal for a stablecoin, and other chains may have limits that we cannot see.
+
+[Counts, method and the bridged tokens](docs/mainnet-survey.md).
+
+## How Drawbridge works
 
 ```
 Axelar     -- mint_from(bridge, to, amount) --+
@@ -49,62 +79,83 @@ LayerZero  -- mint(to, amount, bridge) -------+        |
 
 Drawbridge holds the admin role of the asset, so a bridge can only mint through it. Axelar calls it as if it were the token. No bridge code changes.
 
-- **Limit.** Each bridge has a limit for any rolling window, such as 1,000 a day. One hacked bridge does not touch the limit of another.
-- **Hold.** A mint over the limit creates no units. The bridge's message completes, so an honest transfer is not stuck on the bridge.
-- **If everybody sleeps.** A held mint is released only when it fits the limit, and then it uses the limit. A mint larger than the limit never passes without the owner.
-- **Large honest transfers.** The owner approves them. They still wait, one hour in the demo, so the guardian can object.
-- **Stopping is instant, allowing waits.** Cutting a limit, closing a bridge and cancelling happen at once. Adding a bridge, raising a limit, changing a role and leaving Drawbridge all wait in public first.
-- **Two roles.** The owner runs the asset, including freeze and clawback. The guardian can only stop things.
+- **Limit.** Each bridge has a limit for any 24 hours, and three times that for any seven days. One hacked bridge does not touch the limit of another.
+- **Quiet thefts get loud.** A thief who stays just under the limit runs into holds on the fourth day.
+- **Hold.** The bridge's message completes, so an honest transfer is not stuck on the bridge. The page shows its owner when it can arrive, or who has to act. If only a part fits under the limit, that part can go ahead.
+- **If everybody sleeps.** A mint larger than the limit never passes without the owner.
+- **Stopping is instant, allowing waits.** Cutting a limit, pausing a bridge and cancelling happen at once. Approving a large mint, adding a bridge, raising a limit and changing a role wait in public first.
+- **Owner and guardians.** The owner runs the asset. Two to nine guardians can each stop things alone. Replacing the guardians takes seven waits if one of them objects, and most of them together can stop it. So one stolen guardian key cannot stay, and one stolen owner key cannot get rid of them quickly.
+- **A limit that fits.** The check suggests one from the mints of the last 7 days: twice the busiest day.
 
 The contract is in [`contracts/drawbridge/src`](contracts/drawbridge/src). The attacks we tried are in [`attacks.rs`](contracts/drawbridge/tests/attacks.rs).
 
-## The old key
+## How we tried to break it
 
-A Stellar issuer is a classic account. It can still mint after a contract becomes the asset's admin, and so can its extra signers, its open sell offers and its allowances. A contract cannot see this, so a tool does.
+We had AI agents that had not seen the code before attack the contract, the setup, the checker and the page, and we fixed what they proved. Two examples:
+
+- The checker once said "There is no way to print" about a token whose admin account could be used with a secret word, and about one whose bridge had a limit that one key could lift. Those tokens are still on testnet, and `npm run test:check` asks about them each time.
+- The setup once locked an issuer for good after somebody named that issuer as the owner. `npm run test:setup` tries that and four other mistakes.
+
+[`random.rs`](contracts/drawbridge/tests/random.rs) plays months of random mints and changes against the limits. It checks them by their plain definition, without the contract's own code.
+
+## Check our claims
 
 ```
-npm run scan -- CODE:ISSUER              # reads only, add --mainnet for a real asset
-npm run lock -- CODE:ISSUER --drawbridge C... --key issuer.key
+npm run prove
 ```
 
-`lock` shows what it would do. With `--confirm` it closes every way in, locks the account for good, and scans again. It sends to testnet only. `npm run test:lock` sets five traps on testnet: with only the master key locked by hand, four still mint. After `lock`, none does.
+This only reads testnet. It compares the deployed code with `artifacts/`, runs the checker on our own token, and checks these transactions:
+
+| What happened | Transaction |
+| --- | --- |
+| Issuer key can mint before the lock | [see it](https://stellar.expert/explorer/testnet/tx/cce3966b0a0658c0fd23e25b3b2d2f3451b9d37b6d28e678c5a736395d012842) |
+| Issuer locked | [see it](https://stellar.expert/explorer/testnet/tx/f4af2a3a73929ccc2e93881fe21e0c3f7b22ed54b3eb6e86297c0357b8d7f4f9) |
+| Linked on Axelar | [see it](https://stellar.expert/explorer/testnet/tx/7a1eb7cf8e0284ca1f74a0c5bbc8e15e190af423a9d3c69aed3b74d01fc883e4) |
+| 5 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/8e6c50ff624dad3c20d17ef0c6c93e56e43bc85e32e75783e15567ddb29ffdf1) |
+| 150 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/a480e0f5ef3691b37ee3afeda7e55db61004918328d78e3bd1189cde111e2aac) |
+| 5 SAFE minted | [see it](https://stellar.expert/explorer/testnet/tx/fecc7b8da817688ba6f091806ed7550e93bcbcfac4631e052ded1471540e26e1) |
+| 150 SAFE held | [see it](https://stellar.expert/explorer/testnet/tx/57341a4bd1567dbbc321669f9635b11eec87bac53c99fc83dccd888a48ecf9ee) |
 
 ## Who did this before us
 
-- **[Ceiling](https://github.com/mikemoulder/ceiling)** is the closest project and does more than we do for people who mint by hand. It has rolling limits per minter, several guardians, a queue with a veto, and a switch-over tool that closes the issuer's leftovers. It described those leftovers before us.
-- **[MintGate](https://github.com/SURUJ404/stellarcontracts)** is an asset admin with a cap per minter, pause, freeze and seize.
-- **[xERC20 (ERC-7281)](https://github.com/defi-wonderland/xERC20)** brought a separate limit for each bridge to Ethereum tokens.
-- **[OpenZeppelin](https://github.com/OpenZeppelin/stellar-contracts/tree/main/examples/sac-admin-generic)** has an example of a Stellar asset admin with a cap per operator.
-- **[Wormhole NTT](https://wormhole.com/docs/products/token-transfers/native-token-transfers/concepts/security/)** queues transfers over its limit, for its own bridge.
+- **[Ceiling](https://github.com/mikemoulder/ceiling)** described an issuer's leftover ways to mint before us, and scans mainnet for them. It has rolling limits per minter, several guardians, and a queue with a veto. For people who mint by hand it does more than we do.
+- **[xERC20](https://github.com/defi-wonderland/xERC20)** brought a separate limit for each bridge to Ethereum tokens. Our limits are its idea.
+- **[Weakest Signer](https://github.com/RaceeyXo/weakest-signer)** counts how many stolen keys it takes to print a token, and traces several of the same contracts.
+- **[Lever](https://github.com/leverwatch/lever)** showed that a contract's code tells whether it can be replaced, and that a simulation tells by whom. We use both ideas.
+- **[MintGate](https://github.com/SURUJ404/stellarcontracts)**, **[OpenZeppelin](https://github.com/OpenZeppelin/stellar-contracts/tree/main/examples/sac-admin-generic)** and **[Wormhole NTT](https://github.com/wormhole-foundation/native-token-transfers)** have a cap per minter, a cap per operator and a queue for transfers over a limit.
 
-**Our difference.** In Ceiling, MintGate and xERC20 a mint over the limit fails. In Ceiling the queue is a separate call that a bridge does not make, and its `mint` takes other arguments than Axelar and LayerZero send. Drawbridge speaks the calls that these bridges already make and turns an oversized one into a held mint.
+**What is new here.** The check says *how much* each way can print before something stops it, from a sale to a bridge's limit, compared with everything that exists. On the protection side, a bridge's oversized mint becomes a held mint through the calls that Axelar and LayerZero already make. In Ceiling, MintGate and xERC20 it fails. [How we compare with five bridge systems](docs/other-bridges.md).
 
 ## What is real, mocked and untested
 
-- **Real:** both tokens, Drawbridge, every transaction in the demo, and the Axelar testnet with Axelar's own contracts.
-- **Mocked:** the hacked bridge is our contract that anybody can make mint. A second demo contract is the guardian, so each visitor can cancel their own forged mint.
-- **LayerZero is untested live.** Our unit tests make the same call as its `Mintable` interface. No LayerZero contract has minted through Drawbridge.
-- **The Axelar transfer goes from Stellar to Axelar's hub and back to Stellar.** Axelar needs the token to be linked to one on another chain first. We linked it to a public Sepolia test token that we did not make. Nothing was sent there.
-- **No outside audit.** Testnet only.
+- **Real:** the checker reads mainnet. The tokens, Drawbridge and all transactions of the demo are on testnet. The Axelar step uses Axelar's own testnet.
+- **Mocked:** the hacked bridge is our own contract that anybody can make mint.
+- **LayerZero is untested live.** The checker reads its bridges on mainnet. For minting, only our unit tests make its call.
+- **The Axelar transfer goes from Stellar to Axelar's hub and back to Stellar.** Axelar needs a link to a token on another chain first. We linked to a public Sepolia test token that somebody else made. Nothing was sent there.
+- **No outside audit.** Drawbridge runs on testnet only, and our tools refuse to send to mainnet.
 
-## What it does not stop
+## What it does not do
 
-- A hacked bridge can still mint up to its limit. Drawbridge caps the loss.
-- A thief who fills the limit makes honest transfers wait.
-- If the owner's key is stolen and the guardian does not react during the wait, the thief wins.
-- The owner can freeze and claw back at once, if the issuer turned those powers on before the lock. A stolen owner key can too.
-- A stolen guardian key creates nothing, but it can block everything, including its own replacement. Use a multisig account or contract for both roles.
-- It does not protect tokens that a bridge keeps locked in its own vault.
+- A hacked bridge can still print up to its limit. Drawbridge caps the loss.
+- A thief who fills the limit makes honest transfers wait. So does somebody who moves enough real money to fill it.
+- If the owner's key is stolen and most guardians do not react during the wait, the thief wins. If they do react, the thief prints nothing, but nobody can replace the owner any more. The same is true for a lost key. Use an account with several keys as the owner.
+- Most of the guardian keys together can block every change for ever. With two or three guardians, that is two stolen keys.
+- The owner can freeze and claw back at once, if the issuer turned those powers on before the lock.
+- The check cannot see limits on other chains, agreements off the ledger, or several people behind one key. It cannot see spending permissions that are older than about 7 days, unless the issuer has been silent for half a year. It says so each time.
+- It does not protect tokens that a bridge keeps in its own vault.
 
 ## Work on it
 
 ```
-npm test                 # 30 contract tests and 5 tool tests, needs Rust 1.97
-npm run test:lock        # the lock against real traps on testnet, about a minute
+npm test                 # 51 contract tests and 16 tool tests, needs Rust 1.97
+npm run test:check       # the checker against every trap on testnet
+npm run test:lock        # the whole demo without the page, about 100 seconds
+npm run test:setup       # mistakes that the setup has to refuse
+npm run test:resume      # the setup with lost requests, broken off after each step
+npm run close -- CODE:ISSUER ...   # the setup for your own testnet token
+npm run survey           # the mainnet counts, reads only, about half an hour
 npm run build:contracts  # needs the target wasm32v1-none
-npm run deploy:demo      # your own copy of the demo, about 4 minutes
+npm run deploy:demo      # your own copy of the demo, about 3 minutes
 ```
-
-Building again gives the same bytes as `artifacts/` in a second folder on our machine.
 
 License: [Apache-2.0](LICENSE)

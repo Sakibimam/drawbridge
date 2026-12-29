@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Refused, units } from './chain.mjs';
 import { issuerPaths, leftOpen, parseAsset } from './issuer.mjs';
-import { reach, whoSigns } from './signing.mjs';
+import { power, reach, whoSigns } from './signing.mjs';
+import { explain } from './holds.mjs';
 
 const key = (weight, name = 'K') => ({ kind: 'key', key: name, weight });
 const facts = (account, more = {}) => ({
@@ -61,4 +62,21 @@ test('amounts are shown without losing digits', () => {
 test('the contract\'s error number is kept', () => {
   assert.equal(new Refused('HostError: Error(Contract, #211)').code, 211);
   assert.equal(new Refused('other').code, undefined);
+});
+
+test('an account without ordinary keys is not always dead', () => {
+  const locked = { medium: 1, high: 1, signers: [] };
+  const only = (kind) => power({ ...locked, signers: [{ kind, key: 'x', weight: 1 }] });
+  assert.equal(power(locked).state, 'closed');
+  assert.equal(only('secret').state, 'open');
+  assert.equal(only('message').state, 'open');
+  assert.equal(only('approved').state, 'unknown');
+  assert.equal(power({ ...locked, medium: 2, high: 2, signers: [{ kind: 'secret', key: 'x', weight: 1 }] }).state, 'closed');
+});
+
+test('an answer that we do not understand is never called released', () => {
+  const hold = { amount: 10_000_000n, state: ['Waiting'] };
+  assert.equal(explain({ ...hold, outlook: undefined }, { code: 'X' }).state, 'asks');
+  assert.equal(explain({ ...hold, outlook: ['Else'] }, { code: 'X' }).state, 'asks');
+  assert.equal(explain({ ...hold, outlook: ['Released'] }, { code: 'X' }).state, 'done');
 });
