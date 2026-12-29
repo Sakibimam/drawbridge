@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawbridge</title>
+<meta name="description" content="The safety lock between a bridge and a Stellar token. Hack the bridge yourself on testnet.">
+<meta name="theme-color" content="#d5e1e3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <p class="name">Drawbridge</p>
+  <h1>When a bridge is hacked, it can print your token. Drawbridge stops the print.</h1>
+</header>
+
+<main>
+  <section class="stage" aria-label="Two tokens on one hacked bridge">
+    <article class="lane" id="open">
+      <h2>Without Drawbridge</h2>
+      <div class="scene"></div>
+      <p class="result"><strong>0 OPEN</strong> <span>in your account</span></p>
+    </article>
+    <article class="lane" id="safe">
+      <h2>With Drawbridge</h2>
+      <div class="scene"></div>
+      <p class="result"><strong>0 SAFE</strong> <span>in your account</span></p>
+    </article>
+  </section>
+
+  <section class="desk">
+    <p id="say" role="status">Making you a test account. No wallet needed.</p>
+    <button id="act" disabled>Hack the bridge</button>
+    <ol id="receipts" aria-label="Your transactions"></ol>
+  </section>
+
+  <section class="text">
+    <h2>What you just used</h2>
+    <p>Both tokens are real Stellar assets on testnet. One contract plays the hacked bridge and sends the same forged message to both, in one transaction. The Axelar step uses Axelar's own testnet, not a copy.</p>
+    <p>Drawbridge holds the asset's admin role, so each bridge must mint through it. Each bridge has its own limit. A mint over the limit is held, and the bridge's message still completes. If nobody reacts, the forged mint stays held for good.</p>
+
+    <h2>Recorded on Axelar</h2>
+    <p>A held Axelar transfer needs more SAFE than this page gives you, so we recorded one. The limit for Axelar is 100 SAFE a day.</p>
+    <ul id="recorded"></ul>
+
+    <h2>The old key</h2>
+    <p>A Stellar issuer can still mint with its own key after a contract takes over. Our setup finds that key, extra signers, open offers and allowances, closes them, and checks again.</p>
+    <ul id="lock"></ul>
+
+    <h2>What is not proven</h2>
+    <ul>
+      <li>LayerZero is untested live. Only our unit tests make its call.</li>
+      <li>The Axelar transfer goes from Stellar to Axelar's hub and back to Stellar.</li>
+      <li>The contract has had no outside audit. It runs on testnet only.</li>
+    </ul>
+    <h2>Contracts</h2>
+    <ul id="contracts"></ul>
+  </section>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

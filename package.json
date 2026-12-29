@@ -5,9 +5,12 @@
   "description": "The safety lock between a bridge and a Stellar token",
   "license": "Apache-2.0",
   "type": "module",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "start": "vite web --host --open",
+    "start": "vite web --open",
+    "phone": "vite web --host",
     "build": "vite build web",
     "prove": "node tools/prove.mjs",
     "scan": "node tools/scan.mjs",
@@ -20,6 +23,7 @@
     "@stellar/stellar-sdk": "17.5.0"
   },
   "devDependencies": {
+    "@fontsource-variable/overpass": "^6.0.1",
     "vite": "^7.0.0"
   }
 }

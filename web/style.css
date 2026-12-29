@@ -1,0 +1,76 @@
+@import '@fontsource-variable/overpass';
+
+:root {
+  --fog: #d5e1e3;
+  --paper: #f3f7f7;
+  --river: #0f414b;
+  --shallow: #7fa9b0;
+  --barrier: #f7c325;
+  --forged: #b92b1b;
+  --passed: #17694a;
+  color: var(--river);
+  background: var(--fog);
+  font: 400 1.0625rem/1.5 'Overpass Variable', 'Overpass', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { max-width: 66rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+a { color: inherit; text-underline-offset: 0.2em; }
+:focus-visible { outline: 3px solid var(--river); outline-offset: 3px; }
+
+.name { font-weight: 800; }
+h1 { font-size: clamp(1.4rem, 5.6vw, 2.75rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; max-width: 24ch; text-wrap: balance; margin: 0.35rem 0 1rem; }
+
+.stage { display: grid; gap: 0.75rem; }
+.lane { background: var(--paper); overflow: hidden; border-radius: 4px; }
+.lane h2 { font-size: 1rem; font-weight: 700; padding: 0.55rem 0.9rem 0; }
+.scene svg { display: block; width: 100%; margin-top: -0.9rem; }
+.result { padding: 0.45rem 0.9rem 0.55rem; background: var(--river); color: var(--paper); line-height: 1.3; }
+.result strong { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: 0.25rem; }
+.lane.robbed .result { background: var(--forged); }
+
+.water { fill: var(--shallow); }
+.ripple { stroke: var(--fog); stroke-width: 2; }
+.pier { fill: #54777e; }
+.road { fill: var(--river); }
+.tower { fill: none; stroke: var(--river); stroke-width: 4; }
+.brace { fill: none; stroke: var(--river); stroke-width: 3; }
+.lamp { fill: var(--passed); }
+.gate path { stroke: var(--river); stroke-width: 4; }
+.gate .bar { stroke: var(--barrier); stroke-width: 5; stroke-dasharray: 7 4; transform: rotate(80deg); transform-origin: 112px 54px; transition: transform 0.5s; }
+.leaf { transform-origin: 240px 78px; transition: transform 1.1s cubic-bezier(0.3, 0, 0.2, 1); }
+.truck { transform: translateX(-100px); }
+.truck text { font: 700 13px 'Overpass Variable', sans-serif; fill: var(--paper); text-anchor: middle; }
+.truck circle, .cab { fill: var(--river); }
+.cargo { fill: var(--passed); }
+.lane.forged .cargo { fill: var(--forged); }
+#open .gate { display: none; }
+
+.truck.drive { transition: transform 1.6s cubic-bezier(0.35, 0, 0.3, 1); }
+.lane.waiting .truck { transform: translateX(-28px); }
+.lane.crossed .truck { transform: translateX(264px); }
+.lane.held .truck { transform: translateX(-9px); }
+.lane.held .leaf { transform: rotate(52deg); }
+.lane.held .bar { transform: none; }
+.lane.held .lamp { fill: var(--forged); }
+
+.desk { padding: 1rem 0 0.5rem; }
+#say { min-height: 3.1em; font-size: 1.125rem; line-height: 1.4; max-width: 44ch; }
+button { display: block; width: 100%; max-width: 30rem; min-height: 3.5rem; margin-top: 0.6rem; padding: 0.7rem 1rem 0.6rem; border: 0; border-radius: 4px; background: var(--barrier); color: var(--river); font: 800 1.2rem/1.2 'Overpass Variable', sans-serif; cursor: pointer; }
+button:hover:enabled { background: #ffd34a; }
+button:disabled { background: #b9cbce; color: #3c626a; cursor: default; }
+#receipts { list-style: none; padding: 0; margin-top: 1rem; }
+#receipts li { padding: 0.5rem 0; border-top: 1px solid var(--shallow); }
+
+.text { max-width: 42rem; margin-top: 2rem; }
+.text h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.2; margin: 2rem 0 0.5rem; }
+.text p + p { margin-top: 0.7rem; }
+.text ul { padding-left: 1.1rem; }
+.text li { margin-top: 0.4rem; overflow-wrap: anywhere; }
+
+@media (min-width: 48rem) {
+  body { padding: 2rem 2rem 5rem; }
+  .stage { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, .truck.drive { transition: none !important; }
+}
