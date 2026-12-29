@@ -16,7 +16,7 @@ const ALMOST_FREE = '0.0000001';
 export const LIMIT = 1_000n * UNIT;
 
 export async function createTrial(chain, bridge, report = () => {}) {
-  const [issuer, you, thief, guardian] = await Promise.all([1, 2, 3, 4].map(() => chain.newAccount()));
+  const [issuer, you, thief, guardian, spare] = await Promise.all([1, 2, 3, 4, 5].map(() => chain.newAccount()));
   const second = Keypair.random();
   const asset = new Asset('MYCOIN', issuer.publicKey());
   report('Accounts are ready');
@@ -34,7 +34,7 @@ export async function createTrial(chain, bridge, report = () => {}) {
   ]);
   report('The main key is locked');
   return {
-    asset, bridge, issuer, second, you, thief, guardian, spare: Keypair.random(), token: asset.contractId(chain.network.passphrase),
+    asset, bridge, issuer, second, you, thief, guardian, spare, token: asset.contractId(chain.network.passphrase),
   };
 }
 
@@ -56,7 +56,7 @@ export async function steal(chain, w, report = () => {}) {
       // Sent without a simulation, so that the network itself has to refuse it.
       const source = await chain.patiently(() => chain.rpc.getAccount(w.issuer.publicKey()));
       const tx = new TransactionBuilder(source, { fee: '10000', networkPassphrase: chain.network.passphrase })
-        .addOperation(payment).setTimeout(60).build();
+        .addOperation(payment).setTimebounds(0, await chain.now() + 90).build();
       tx.sign(w.second);
       return { hash: await chain.submit(tx), printed: MILLION };
     },

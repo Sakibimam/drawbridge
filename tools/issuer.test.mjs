@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Refused, units } from './chain.mjs';
+import { Chain, Refused, units } from './chain.mjs';
 import { issuerPaths, leftOpen, parseAsset } from './issuer.mjs';
 import { power, reach, whoSigns } from './signing.mjs';
 import { explain } from './holds.mjs';
@@ -79,4 +79,14 @@ test('an answer that we do not understand is never called released', () => {
   assert.equal(explain({ ...hold, outlook: undefined }, { code: 'X' }).state, 'asks');
   assert.equal(explain({ ...hold, outlook: ['Else'] }, { code: 'X' }).state, 'asks');
   assert.equal(explain({ ...hold, outlook: ['Released'] }, { code: 'X' }).state, 'done');
+});
+
+test('a server with a problem is not the network saying no', async () => {
+  const chain = new Chain('testnet');
+  chain.patiently = (question) => question();
+  const answer = (error) => { chain.servers = [{ simulateTransaction: async () => ({ error }) }]; };
+  answer('HostError: Error(Contract, #7)');
+  await assert.rejects(chain.dryRun(), { name: 'Refused', code: 7 });
+  answer('internal error: database is busy');
+  await assert.rejects(chain.dryRun(), { name: 'Error' });
 });

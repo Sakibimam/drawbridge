@@ -25,6 +25,8 @@ const AXELAR_PERIOD = 6 * 3600;
  * 29 Dec 2026, with room for new ones.
  */
 const range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+/** The endpoint of the five bridges in known.mjs. We know no official one on testnet. */
+const LAYERZERO_ENDPOINT = { mainnet: 'CCQLLRE5JBAWYCW3KTWOIWLMFDUOKROQVZNSALQMGOSXNW3ERUOWTZGK' };
 const LAYERZERO_CHAINS = { mainnet: [...range(30_000, 31_000), 33_002], testnet: [...range(40_000, 41_000), 43_002] };
 const NO_LIMIT = 'open';
 
@@ -61,7 +63,7 @@ export async function contractPaths(chain, id, ctx) {
   else if (has('underlying_sac', 'get_existing_roles')) paths = await roleManager(me);
   else if (has('get_all_sc_addresses', 'get_supply_controller_config')) paths = await quotaManager(me);
   else if (has('get_minter_allow_asset', 'swap_mint')) paths = await circle(me);
-  else if (has('get_minters', 'mint_from')) paths = await minterList(me, await ask(chain, id, 'get_minters') ?? []);
+  else if (has('get_minters', 'mint_from')) paths = await minterList(me, await ask(chain, id, 'get_minters'));
   else if (has('is_minter', 'token_id', 'add_minter')) {
     paths = await minterList(me, instance.settings.filter(([key]) => Array.isArray(key) && key[0] === 'Minter').map(([key]) => key[1]));
   } else paths = [unreadable(me)];
@@ -99,9 +101,10 @@ async function whoAre(chain, addresses) {
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
   if (!all.length) return whoIs(chain);
   const others = all.slice(1).filter((a) => a.state !== 'closed').length;
-  // "Nobody" is only true if we looked at everybody.
-  const state = all[0].state === 'closed' && all.length >= MOST_CANDIDATES ? 'unknown' : all[0].state;
-  return { ...all[0], state, text: `${all[0].text}${others ? `, or by ${others === 1 ? 'one other' : `${others} others`}` : ''}` };
+  // A contract cannot prove who has no right. So people who cannot act are never
+  // a reason to say "closed".
+  if (all[0].state === 'closed') return { ...all[0], state: 'unknown', text: `${all[0].text}, and maybe by somebody that we did not find` };
+  return { ...all[0], text: `${all[0].text}${others ? `, or by ${others === 1 ? 'one other' : `${others} others`}` : ''}` };
 }
 
 const MOST_CANDIDATES = 40;
@@ -115,29 +118,53 @@ async function candidates({ chain, id, instance, has }) {
   // Contracts that can list their roles need no guessing.
   const roles = existing.length ? existing
     : has('get_role_member_count') && !has('get_existing_roles') ? ['UPGRADER_ROLE', 'upgrader', 'UPGRADER', 'SC_MGR'] : [];
-  const admins = has('get_role_admin') ? (await Promise.all(roles.map((role) => ask(chain, id, 'get_role_admin', symbol(role))))).filter(Boolean) : [];
   const named = [
     ...await Promise.all(getters.map((name) => ask(chain, id, name))),
-    ...(await Promise.all([...new Set([...roles, ...admins])].map((role) => members(chain, id, role)))).flat(),
+    ...(await Promise.all(roles.map((role) => members(chain, id, role)))).flat(),
     ...instance.settings.map(([, value]) => value),
   ];
   return [...new Set(named.filter((v) => typeof v === 'string' && /^[GC][A-Z2-7]{55}$/.test(v)))].slice(0, MOST_CANDIDATES);
 }
 
+/** Holders of the role that gives out `role`, and of the role that gives out that one, and so on. */
+async function givers({ chain, id, has }, role) {
+  const found = [];
+  const seen = new Set();
+  for (let next = role; has('get_role_admin') && seen.size < 10;) {
+    next = await ask(chain, id, 'get_role_admin', symbol(next));
+    if (!next || seen.has(next)) break;
+    seen.add(next);
+    found.push(...await members(chain, id, next));
+  }
+  return found;
+}
+
+/** Somebody who was offered the contract and only has to accept. */
+async function heirs({ chain, id, has }) {
+  const getters = ['pending_owner', 'get_pending_owner', 'get_pending_admin'].filter((n) => has(n));
+  return (await Promise.all(getters.map((name) => ask(chain, id, name)))).filter((v) => typeof v === 'string');
+}
+
 /**
- * Everybody who can make one of these calls, or give themselves the role for it.
- * `calls` holds [function, arguments for somebody]. The arguments change nothing,
+ * Everybody who can make one of these calls, who holds one of the roles in `needs`,
+ * or who can give themselves a role in `needs` or `gives`. `calls` holds [function, arguments for somebody]. The arguments change nothing,
  * so a simulation can only be refused because of who asks.
  */
-async function whoDecides(me, calls, roles = []) {
+async function whoDecides(me, calls, { needs = [], gives = [] } = {}) {
   const { chain, id, face } = me;
+  const roles = [...needs, ...gives];
   me.candidates ??= candidates(me);
+  me.heirs ??= heirs(me);
   const all = await me.candidates;
   const grant = face.functions.get('grant_role');
   const grants = !grant ? [] : roles.map((role) => ['grant_role',
     (who) => grant.map((input) => (/role/.test(input) ? symbol(role) : arg.address(who)))]);
-  const found = await Promise.all([...calls.filter(([name]) => face.functions.has(name)), ...grants]
-    .map(([name, args]) => whoCan(chain, id, name, args, all)));
+  const found = await Promise.all([
+    ...needs.map((role) => members(chain, id, role)),
+    ...[...calls.filter(([name]) => face.functions.has(name)), ...grants].map(([name, args]) => whoCan(chain, id, name, args, all)),
+    ...roles.map((role) => givers(me, role)),
+    me.heirs,
+  ]);
   return whoAre(chain, [...new Set(found.flat())]);
 }
 
@@ -151,7 +178,7 @@ function sameCode({ face, instance }) {
 }
 
 async function replacing(me) {
-  const { who, text, state } = await whoDecides(me, sameCode(me), ['UPGRADER_ROLE']);
+  const { who, text, state } = await whoDecides(me, sameCode(me), { needs: ['UPGRADER_ROLE'] });
   return {
     id: 'replaced-code',
     name: 'New code for that contract',
@@ -188,7 +215,7 @@ async function roleManager(me) {
   const [minters, count, appointing, leaving] = await Promise.all([
     members(chain, id, 'MINTER_ROLE'),
     ask(chain, id, 'get_role_member_count', symbol('MINTER_ROLE')),
-    whoDecides(me, [], ['MINTER_ROLE']),
+    whoDecides(me, [], { gives: ['MINTER_ROLE'] }),
     handingOver(me),
   ]);
   const paths = (await Promise.all(minters.map((minter) => minterPaths(me, minter)))).flat();
@@ -201,7 +228,7 @@ async function handingOver(me) {
   const inputs = me.face.functions.get('set_admin') ?? [];
   const { who, text, state } = await whoDecides(me, [
     ['set_admin', (by) => inputs.map((i) => arg.address(/new/.test(i) ? me.id : by))],
-  ], ['ADMIN_MANAGER_ROLE']);
+  ], { needs: ['ADMIN_MANAGER_ROLE'] });
   return {
     id: 'hand-over', name: 'Handing the token to a new admin', state, text: `A new admin can print anything. It is chosen by ${text}.`, who,
   };
@@ -239,7 +266,7 @@ async function quotaManager(me) {
   const config = first && await ask(chain, id, 'get_supply_controller_config', arg.address(first));
   const [boss, leaving] = await Promise.all([
     whoDecides(me, config ? [['update_limit_config', (who) => [arg.address(who), arg.address(first),
-      arg.i128(config[0].capacity), arg.i128(config[0].refill_per_second)]]] : [], ['SC_MGR']),
+      arg.i128(config[0].capacity), arg.i128(config[0].refill_per_second)]]] : [], { needs: ['SC_MGR'] }),
     handingOver(me),
   ]);
   return [...paths.flat(), { ...appoint(boss), text: `New minters and higher quotas are up to ${boss.text}.` }, leaving];
@@ -252,26 +279,44 @@ async function circle(me) {
   const minters = instance.settings.filter(([key]) => Array.isArray(key) && key[0] === 'Minters');
   const paths = await Promise.all(minters.map(async ([[, minter], quota]) => {
     const left = await ask(chain, quota, 'balance', arg.address(minter)) ?? 0n;
+    // Only the network's own token contract is sure to tell the truth here.
+    const real = (await instances(chain, [quota])).get(quota)?.isAsset;
     return {
       id: 'minter',
       name: 'A minter with a quota',
-      state: 'capped',
-      most: { amount: left },
-      text: `${short(minter)} can create ${units(left, ctx.decimals)} ${ctx.code} more. Then somebody has to refill its quota.`,
+      state: real ? 'capped' : 'unknown',
+      most: real ? { amount: left } : undefined,
+      text: `${short(minter)} can create ${units(left, ctx.decimals)} ${ctx.code} more. Then somebody has to refill its quota.${real ? '' : ' That number comes from a contract that we do not know.'}`,
       who: minter,
     };
   }));
-  const [[, minter], quota] = minters[0] ?? [[]];
+  const quotas = await Promise.all([...new Set(minters.map(([, quota]) => quota))].map((quota) => refilling(chain, quota)));
   const controller = await ask(chain, id, 'get_minter_asset_controller');
-  return [...paths, appoint(await whoDecides(me, [
-    ...(minter ? [['configure_minter', () => [arg.address(minter), arg.address(quota)]]] : []),
-    ...(controller ? [['update_minter_asset_controller', () => [arg.address(controller)]]] : []),
-  ], []).then((boss) => (boss.who || !controller ? boss : whoAre(chain, [controller]))))];
+  // The owner can name another controller, so both can end up choosing.
+  const [first, second] = await Promise.all([
+    controller ? [controller] : minters.length ? whoCan(chain, id, 'configure_minter',
+      () => [arg.address(minters[0][0][1]), arg.address(minters[0][1])], [chain.reader]) : [],
+    controller ? whoCan(chain, id, 'update_minter_asset_controller', () => [arg.address(controller)], [chain.reader]) : [],
+  ]);
+  return [...paths, ...quotas, appoint(await whoAre(chain, [...new Set([...first, ...second, ...await heirs(me)])]))];
+}
+
+/** Circle's quota is a token of its own. Whoever issues it can refill a minter. */
+async function refilling(chain, quota) {
+  const base = { id: 'quota', name: 'Refilling a minter\'s quota', who: quota };
+  if (!(await instances(chain, [quota])).get(quota)?.isAsset) {
+    return { ...base, state: 'unknown', text: 'The quota is counted by a contract that we do not know.' };
+  }
+  const [name, admin] = await Promise.all([ask(chain, quota, 'name'), ask(chain, quota, 'admin')]);
+  const [code, issuer] = name.split(':');
+  const { who, text, state } = await whoAre(chain, [...new Set([issuer, admin])]);
+  return { ...base, state, text: `The quota is a token itself, ${code}. More of it can be made by ${text}.`, who };
 }
 
 /** Tokens that keep their own list of minters, such as Axelar's and Solv's. */
 async function minterList(me, minters) {
   const { chain, id, has } = me;
+  if (!minters) return [unreadable(me)];
   const paths = (await Promise.all(minters.map((minter) => minterPaths(me, minter)))).flat();
   if (!minters.length) paths.push({ id: 'minter', name: 'A minter', state: 'closed', text: 'The list of minters is empty.' });
   const boss = has('get_minter_manager') ? await ask(chain, id, 'get_minter_manager') : await ask(chain, id, 'owner');
@@ -324,11 +369,12 @@ async function waiting({ chain, id, ctx }) {
     .map(([[, number], value]) => ({ number, ...value }));
   const [stored, changes] = await Promise.all([read('Hold', holds, MOST_HOLDS), read('Proposal', proposals, MOST_HOLDS)]);
   const paths = [];
-  if (Math.max(holds, proposals) > MOST_HOLDS) {
-    paths.push({ id: 'waiting', name: 'Older held mints and proposals', state: 'unknown', text: 'There are too many to read them all.' });
+  // The network puts entries to sleep that nobody touched for a month.
+  if (holds > MOST_HOLDS || stored.length < Math.min(holds, MOST_HOLDS)) {
+    paths.push({ id: 'waiting', name: 'Older held mints', state: 'unknown', text: `We could read ${stored.length} of ${holds} held mints. The owner may have approved one of the others.` });
   }
   const approved = stored.filter((hold) => hold.state[0] === 'Approved');
-  const alive = changes.filter((change) => change.expires_at + 30n * 86_400n * 7n > now);
+  const alive = changes.filter((change) => change.expires_at >= now);
   await Promise.all([
     ...approved.map(async ({ number, amount, to }) => {
       const [state, from] = await ask(chain, id, 'outlook', arg.u32(number)) ?? [];
@@ -343,6 +389,7 @@ async function waiting({ chain, id, ctx }) {
     }),
     ...alive.map(async ({ number }) => {
       const proposal = await ask(chain, id, 'proposal', arg.u32(number));
+      if (proposal === undefined) paths.push({ id: 'proposal', name: 'A change that the owner proposed', state: 'unknown', text: `Proposal ${number} could not be read.` });
       if (!proposal || proposal.expires_at < now) return;
       const [kind, ...values] = proposal.change;
       const what = {
@@ -403,7 +450,7 @@ async function minterPaths({ chain, id: manager, ctx }, minter) {
   }
   if (kind.kind === 'axelar') {
     const path = { ...base, ...await axelar(chain, minter, manager, ctx) };
-    return [path, ...path.tokenId ? [await axelarRules(chain, path)] : []];
+    return [path, ...await axelarRules(chain, path)];
   }
   return [{ ...base, state: 'unknown', text: `${short(minter)} is allowed to print. We do not know this kind of contract, so we cannot tell when it does.` }];
 }
@@ -418,14 +465,11 @@ async function bridgeRules(chain, id) {
   const instance = (await instances(chain, [id])).get(id);
   const face = await interfaceOf(chain, id, instance.hash);
   const me = { chain, id, instance, face, has: (...names) => names.every((n) => face.functions.has(n)) };
-  // Lanes that do not exist, so that no real setting is needed to ask.
-  const none = xdr.ScVal.scvVoid();
-  const lane = arg.u32(1);
+  // A lane that no chain has, so the answer depends only on who asks.
   const boss = await whoDecides(me, [
-    ['set_rate_limit', (who) => [list(symbol('Inbound')), lane, none, arg.address(who)]],
-    ['set_peer', (who) => [lane, none, arg.address(who)]],
+    ['set_peer', (who) => [arg.u32(1), arg.bytes(new Uint8Array(32).fill(1)), arg.address(who)]],
     ...sameCode(me),
-  ], ['RATE_LIMITER_MANAGER_ROLE', ...face.replaceable ? ['UPGRADER_ROLE'] : []]);
+  ], { needs: ['RATE_LIMITER_MANAGER_ROLE', ...face.replaceable ? ['UPGRADER_ROLE'] : []] });
   return rules(boss, `Its limit${face.replaceable ? ', its code' : ''} and the chains that it believes`);
 }
 
@@ -434,11 +478,16 @@ async function axelarRules(chain, { tokenId, most }) {
   const instance = (await instances(chain, [service])).get(service);
   const face = await interfaceOf(chain, service, instance.hash);
   const me = { chain, id: service, instance, face, has: (...names) => names.every((n) => face.functions.has(n)) };
-  const token = arg.bytes(Uint8Array.from(tokenId.match(/../g), (pair) => parseInt(pair, 16)));
-  return rules(await whoDecides(me, [
-    ['set_flow_limit', (who) => [arg.address(who), token, most ? arg.i128(most.amount) : xdr.ScVal.scvVoid()]],
-    ...sameCode(me),
-  ]), 'Its limit and the code of Axelar\'s token service');
+  const token = tokenId && arg.bytes(Uint8Array.from(tokenId.match(/../g), (pair) => parseInt(pair, 16)));
+  const same = most ? arg.i128(most.amount) : xdr.ScVal.scvVoid();
+  const [limiter, coder] = await Promise.all([
+    token ? whoDecides(me, [['set_flow_limit', (who) => [arg.address(who), token, same]]]) : undefined,
+    whoDecides(me, sameCode(me)),
+  ]);
+  return [
+    ...limiter ? [rules(limiter, 'Its limit')] : [],
+    { ...rules(coder, 'The code of Axelar\'s token service'), id: 'replaced-code', name: 'New code for Axelar\'s service' },
+  ];
 }
 
 /** One lane for each connected chain, and a limit for each lane if one is set. */
@@ -466,6 +515,11 @@ async function layerzero(chain, bridge, ctx) {
   }
   // The limit drains all the time. All of it can go at once, and again later.
   const amount = lanes.reduce((sum, l) => sum + l.limit, 0n);
+  // A bridge believes its endpoint, and anybody can build one.
+  const endpoint = setting((await instances(chain, [bridge])).get(bridge), 'Endpoint');
+  if (endpoint !== LAYERZERO_ENDPOINT[chain.network.name]) {
+    return { state: 'unknown', lanes, text: `The bridge has a limit of ${units(amount, ctx.decimals)}, but it gets its messages from a contract that is not LayerZero's own. So there can be other ways into it.` };
+  }
   const seconds = lanes.map((l) => l.seconds).reduce((a, b) => (b < a ? b : a));
   return {
     state: 'capped',

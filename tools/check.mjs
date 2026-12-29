@@ -4,6 +4,7 @@ import { StrKey } from '@stellar/stellar-sdk';
 
 import { ask, instances, interfaceOf } from './contracts.mjs';
 import { contractPaths, duration } from './behind.mjs';
+import { KNOWN } from './known.mjs';
 import { issuerPaths, parseAsset, readIssuer, short } from './issuer.mjs';
 import { accounts, power } from './signing.mjs';
 
@@ -47,19 +48,23 @@ async function checkContract(chain, id) {
  */
 async function tokenBehind(chain, id, instance) {
   const { functions } = await interfaceOf(chain, id, instance.hash);
+  // A token that names another token is still a token.
+  if (!KNOWN[instance.hash] && functions.has('decimals') && functions.has('balance')) return undefined;
   const real = functions.has('in_control') ? (await ask(chain, id, 'config'))?.token
     : functions.has('underlying_sac') ? await ask(chain, id, 'underlying_sac')
       : functions.has('lz_receive') && functions.has('token') ? await ask(chain, id, 'token') : undefined;
   return StrKey.isValidContract(real ?? '') && real !== id ? real : undefined;
 }
 
+/** A name that somebody else chose, without anything that could change the page. */
+export const plainName = (text) => String(text ?? '').replace(/[^\p{L}\p{N}\p{S} ._-]/gu, '').trim().slice(0, 32);
+
 async function checkToken(chain, id) {
   const [code, decimals, supply] = await Promise.all(['symbol', 'decimals', 'total_supply'].map((f) => ask(chain, id, f)));
   if (decimals === undefined) throw new Error('That contract is not a token');
   // A contract can answer anything here, also things that would break the page.
   if (!Number.isInteger(decimals) || decimals > 38) throw new Error('That contract gives an impossible number of decimals');
-  const plain = String(code ?? '').replace(/[^\p{L}\p{N}\p{S} ._-]/gu, '').trim().slice(0, 32);
-  const ctx = { code: plain || short(id), decimals };
+  const ctx = { code: plainName(code) || short(id), decimals };
   return finish({ asset: id, code: ctx.code, contract: id, decimals, supply, admin: id, paths: await contractPaths(chain, id, ctx) });
 }
 
@@ -82,7 +87,11 @@ async function checkAsset(chain, asset) {
 }
 
 /** Also works for an archived contract, because asking wakes it up in the simulation. */
-const adminOf = (chain, contract) => ask(chain, contract, 'admin');
+async function adminOf(chain, contract) {
+  const admin = await ask(chain, contract, 'admin');
+  if (!admin && (await instances(chain, [contract])).has(contract)) throw new TypeError('The token contract did not name its admin');
+  return admin;
+}
 
 /** The admin is an account here. */
 async function adminPaths(chain, admin, issuer, facts) {
@@ -136,8 +145,11 @@ function shareOf({ state, most }, supply) {
 
 export function headline({ code, counts }) {
   const known = counts.open + counts.capped + counts.delayed;
+  if (!known) {
+    return counts.unknown ? `We cannot tell if somebody can print ${code}. ${counts.unknown} ${counts.unknown === 1 ? 'way is' : 'ways are'} possible.`
+      : `There is no way to print ${code}.`;
+  }
   const more = counts.unknown ? ` ${counts.unknown} more ${counts.unknown === 1 ? 'is' : 'are'} possible, but we cannot tell.` : '';
-  if (!known) return `${counts.unknown ? 'We found no way' : 'There is no way'} to print ${code}.${more}`;
   const ways = `${known} ${known === 1 ? 'way' : 'ways'} to print ${code}`;
   const free = counts.open === 0 ? `${known === 1 ? 'It' : 'Each'} has a limit or a wait.`
     : counts.open === known ? (known === 1 ? 'It has no limit.' : 'None has a limit.')

@@ -3,7 +3,8 @@
 import { Asset, Operation, StrKey, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { transfer } from '../tools/axelar.mjs';
 import { Chain, UNIT, arg } from '../tools/chain.mjs';
-import { ask } from '../tools/contracts.mjs';
+import { ask, instances } from '../tools/contracts.mjs';
+import { KNOWN } from '../tools/known.mjs';
 import { explain, heldFor } from '../tools/holds.mjs';
 import demo from '../deployments/testnet.json';
 import { link, make, onPress } from './doors.js';
@@ -89,8 +90,11 @@ export function startStatus() {
     if (!StrKey.isValidContract(id)) throw new Error('The Drawbridge address starts with C and has 56 letters');
     if (!StrKey.isValidEd25519PublicKey(to) && !StrKey.isValidContract(to)) throw new Error('Your address starts with G or C and has 56 letters');
     say('Looking for held transfers.');
-    const [found, code] = await Promise.all([heldFor(chain, id, to), ask(chain, id, 'symbol')]);
-    if (!found.length) { say('Nothing is held for this address.'); return; }
+    const [found, code, running] = await Promise.all([heldFor(chain, id, to), ask(chain, id, 'symbol'), instances(chain, [id])]);
+    const notes = [];
+    if (KNOWN[running.get(id)?.hash] !== 'Drawbridge') notes.push('We do not know the code of this contract, so its answers can be wrong.');
+    if (found.unread) notes.push(`${found.unread} older transfers could not be read here.`);
+    if (!found.length) { say(['Nothing is held for this address.', ...notes].join(' ')); return; }
     const list = make('ul', 'plain-list');
     list.append(...found.map((hold) => {
       const { state, text } = explain(hold, { code });
@@ -98,15 +102,23 @@ export function startStatus() {
       if (state === 'ready') {
         const button = make('button', 'plain', 'Release it');
         button.type = 'button';
-        pressing(button, say, async () => {
-          await chain.call(await chain.newAccount(), id, 'release', arg.u32(hold.id));
-          await look();
+        const note = make('span');
+        onPress(button, async () => {
+          note.textContent = ' Releasing it.';
+          try {
+            await chain.call(await chain.newAccount(), id, 'release', arg.u32(hold.id));
+            await look();
+          } catch (error) {
+            console.error(error);
+            note.textContent = error.name === 'Refused' ? ' Drawbridge refused it now. Somebody else may have used the room first. Show your transfers again for the new time.'
+              : ' Testnet did not answer. Try it again.';
+          }
         });
-        row.append(' ', button);
+        row.append(' ', button, note);
       }
       return row;
     }));
-    place.replaceChildren(list);
+    place.replaceChildren(list, ...notes.map((text) => make('p', 'note', text)));
   };
   const submit = $('#status button');
   pressing(submit, say, look);

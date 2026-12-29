@@ -1,7 +1,7 @@
 // The first screen: which token, how many ways, how much.
 import { StrKey } from '@stellar/stellar-sdk';
 import { Chain, units } from '../tools/chain.mjs';
-import { check, headline } from '../tools/check.mjs';
+import { check, headline, plainName } from '../tools/check.mjs';
 import { mints, suggest } from '../tools/history.mjs';
 import { doors, make } from './doors.js';
 
@@ -16,6 +16,7 @@ let turn = 0;
 let search = 0;
 let timer;
 
+const NOWHERE = /^(There is no live contract|Nobody has issued)/;
 const complete = (text) => StrKey.isValidContract(text)
   || (/^[A-Za-z0-9]{1,12}[:\-\s]+G[A-Z2-7]{55}(-\d)?$/.test(text));
 
@@ -64,15 +65,15 @@ async function choose(text, submitted) {
     return;
   }
   if (mine !== search) return;
-  const known = records.filter((r) => r.asset !== 'XLM');
+  const known = records.filter((r) => typeof r.asset === 'string' && r.asset !== 'XLM');
   choices.replaceChildren(...known.map((r) => {
     const [code, issuer] = r.asset.split('-');
-    const name = issuer ? code : r.tomlInfo?.code ?? r.code ?? 'Contract token';
+    const name = issuer ? code : plainName(r.tomlInfo?.code ?? r.code) || 'Contract token';
     const id = issuer ?? r.asset;
     const button = make('button');
     button.type = 'button';
-    button.append(make('strong', '', name), ` ${r.domain ?? 'no website'} `, make('small', '', `${id.slice(0, 4)}…${id.slice(-4)}`));
-    button.onclick = () => ask(issuer ? `${code}:${issuer}` : r.asset);
+    button.append(make('strong', '', name), ` ${plainName(r.domain) || 'no website'} `, make('small', '', `${id.slice(0, 4)}…${id.slice(-4)}`));
+    button.onclick = () => ask(issuer ? `${code}:${issuer}` : r.asset, undefined, true);
     const row = make('li');
     row.append(button);
     return row;
@@ -84,7 +85,8 @@ function say(text, waiting = false) {
   answer.replaceChildren(make('p', waiting ? 'waiting' : '', text));
 }
 
-async function ask(asset, network) {
+/** `chosen` from a list that is gone now, so the focus needs a new place. */
+async function ask(asset, network, chosen = false) {
   const mine = ++turn;
   search += 1;
   let chain = chains[network ?? 'mainnet'];
@@ -95,13 +97,16 @@ async function ask(asset, network) {
   let result;
   try {
     result = await check(chain, asset).catch((error) => {
-      if (network || !/^(There is no live contract|Nobody has issued)/.test(error.message)) throw error;
+      if (network || !NOWHERE.test(error.message)) throw error;
       chain = chains.testnet;
-      return check(chain, asset).catch(() => { throw new Error('Neither mainnet nor testnet has that token'); });
+      return check(chain, asset).catch((second) => {
+        throw NOWHERE.test(second.message) ? new Error('Neither mainnet nor testnet has that token') : second;
+      });
     });
     if (mine !== turn) return;
     history.replaceState(null, '', `#${chain.network.name}=${asset}`);
     show(chain, result);
+    if (chosen) answer.focus();
   } catch (error) {
     if (mine !== turn) return;
     console.error(error);

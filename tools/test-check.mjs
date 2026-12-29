@@ -10,6 +10,8 @@ const { traps } = read('traps');
 const ways = { ...read('ways'), ...Object.fromEntries(Object.entries(traps).map(([name, asset]) => [name, { asset }])) };
 /** What the checker has to answer for each trap, before it is used up. */
 const keys = { open: ['admin', 'issuer-keys'] };
+/** What only a locked account can do, as far as we can see. */
+const LOCKED = ['hand-over', 'new-minter', 'replaced-code'];
 const expected = {
   'second-key': keys,
   'weak-keys-together': keys,
@@ -25,9 +27,18 @@ const expected = {
   'deleted-issuer': { open: ['admin', 'deleted-issuer'] },
   // These once got "There is no way to print", or a limit that one key can lift.
   'secret-word-admin': { open: ['admin'] },
-  'hand-over-role': { open: ['hand-over'] },
-  'bridge-with-a-boss': { open: ['bridge-rules'], capped: ['minter'] },
-  'far-away-lane': { open: ['bridge-rules', 'minter'] },
+  'hand-over-role': { open: ['hand-over'], unknown: ['new-minter', 'replaced-code'] },
+  // Its endpoint is not LayerZero's own, so its limit does not count.
+  'bridge-with-a-boss': { open: ['bridge-rules'], unknown: ['minter', ...LOCKED] },
+  'far-away-lane': { open: ['bridge-rules', 'minter'], unknown: LOCKED },
+  'pending-owner': { open: LOCKED },
+  'chain-of-roles': { open: ['new-minter'], unknown: ['hand-over', 'replaced-code'] },
+  'circle-without-minters': { open: ['new-minter'], unknown: ['replaced-code'] },
+  'refilled-quota': { open: ['quota'], capped: ['minter'], unknown: ['new-minter', 'replaced-code'] },
+  'paxos-without-minters': { open: ['new-minter'], unknown: ['hand-over', 'replaced-code'] },
+  'hidden-lane': { unknown: ['bridge-rules', 'minter', ...LOCKED] },
+  'somebody-lifts-the-limit': { open: ['bridge-rules', 'minter'], unknown: LOCKED },
+  'token-that-names-a-token': { unknown: ['admin'] },
   'points-at-another-token': { unknown: ['admin'] },
   // Its new code hides behind a function with a harmless name.
   'decoy-upgrade': { unknown: ['admin'] },
@@ -39,7 +50,7 @@ await Promise.all(Object.entries(ways).map(async ([name, { asset, unused }]) => 
   const before = wrong;
   for (const state of ['open', 'capped', 'unknown']) {
     const found = paths.filter((p) => p.state === state).map((p) => p.id).sort().join(' ');
-    const wanted = (expected[name][state] ?? []).join(' ');
+    const wanted = (expected[name][state] ?? []).toSorted().join(' ');
     if (found !== wanted) { wrong += 1; console.log(`WRONG  ${name}: ${state} is "${found}", not "${wanted}"`); }
   }
   if (wrong === before) console.log(`ok     ${name}`);

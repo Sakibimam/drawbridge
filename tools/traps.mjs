@@ -1,11 +1,11 @@
 // npm run traps     Runs on testnet, once. Builds tokens that fooled an earlier
 // version of the checker and leaves them unspent, so that `npm run test:check` can
-// ask about them again. The admin and bridge code is the code that USDY uses on
-// mainnet, copied from the ledger.
+// ask about them again. The admin and bridge code is copied from mainnet's ledger:
+// USDY's, EURC's and PYUSD's.
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  Asset, Operation, hash, nativeToScVal,
+  Asset, Operation, hash, nativeToScVal, xdr,
 } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import { list, symbol } from './contracts.mjs';
@@ -25,6 +25,8 @@ const install = async (contract) => {
 };
 const managerCode = await install('CCD3RTQ4YBRLNPIVPT7LQUGT7VXZFIYYOG7ISGOCFMHUT6C6QT6MMBCH');
 const bridgeCode = await install('CAJ4WISNJNHNL6EMO75K7L4EBMUUNFTAQ3MFAQAFNLYRTB72B2NYJIIX');
+const circleCode = await install('CDCGJQS74ZKTL6TSP6JCXLEKOFO7RSA76QQCJD7PIIRZ2RLKPRZRHLRP');
+const paxosCode = await install('CAKBVGHJIK2HPP5JPT2UOP27O2IMKIUUCFGP3LOOMGCZLE3NP73Z44H6');
 
 async function world() {
   const [issuer, owner] = await Promise.all([chain.newAccount(), chain.newAccount()]);
@@ -56,6 +58,13 @@ async function bridged(lane, limit) {
   return w;
 }
 
+const map = (o) => xdr.ScVal.scvMap(Object.keys(o).sort().map((key) => new xdr.ScMapEntry({ key: symbol(key), val: o[key] })));
+const circle = (w, controller) => chain.deploy(w.owner, circleCode, [map({
+  ...Object.fromEntries(['admin', 'blocklister', 'owner', 'pauser'].map((role) => [role, who(w.owner)])),
+  minter_asset_controller: who(controller),
+  mint_asset: arg.address(w.token),
+})]);
+
 const traps = {
   'secret-word-admin': async () => {
     const w = await world();
@@ -74,13 +83,58 @@ const traps = {
     await chain.send(w.owner, LOCK);
     return w;
   },
+  // The owner offered the contract to somebody, who only has to accept.
+  'pending-owner': async () => {
+    const w = await managed();
+    await chain.call(w.owner, w.manager, 'begin_ownership_transfer', who(holder), arg.u32(500_000));
+    await chain.send(w.owner, LOCK);
+    return w;
+  },
+  // The holder of C can take B, and with B the right to mint.
+  'chain-of-roles': async () => {
+    const w = await managed();
+    await chain.call(w.owner, w.manager, 'set_role_admin', symbol('MINTER_ROLE'), symbol('B'));
+    await chain.call(w.owner, w.manager, 'set_role_admin', symbol('B'), symbol('C'));
+    await chain.call(w.owner, w.manager, 'grant_role', who(holder), symbol('C'), who(w.owner));
+    await chain.send(w.owner, LOCK);
+    return w;
+  },
+  'circle-without-minters': async () => {
+    const w = await world();
+    await chain.call(w.issuer, w.token, 'set_admin', arg.address(await circle(w, holder)));
+    await chain.send(w.owner, LOCK);
+    return w;
+  },
+  // The minter has a quota of 1, and one key can make more of the quota token.
+  'refilled-quota': async () => {
+    const w = await world();
+    const other = await chain.newAccount();
+    const quota = new Asset('QUOTA', other.publicKey());
+    await chain.send(other, Operation.createStellarAssetContract({ asset: quota }));
+    await chain.send(w.issuer, Operation.changeTrust({ asset: quota }));
+    await chain.send(other, Operation.payment({ asset: quota, destination: w.issuer.publicKey(), amount: '1' }));
+    const admin = await circle(w, w.owner);
+    await chain.call(w.owner, admin, 'configure_minter', who(w.issuer), arg.address(quota.contractId(chain.network.passphrase)));
+    await chain.call(w.issuer, w.token, 'set_admin', arg.address(admin));
+    await chain.send(w.owner, LOCK);
+    return w;
+  },
+  'paxos-without-minters': async () => {
+    const w = await world();
+    const owner = who(w.owner);
+    const admin = await chain.deploy(w.owner, paxosCode, [owner, owner, owner, who(holder), owner, list(), arg.address(w.token)]);
+    await chain.call(w.issuer, w.token, 'set_admin', arg.address(admin));
+    await chain.send(w.owner, LOCK);
+    return w;
+  },
   'far-away-lane': async () => {
     const w = await bridged(40_700);
     await chain.send(w.owner, LOCK);
     return w;
   },
 };
-await Promise.all(Object.entries(traps).map(async ([name, build]) => {
+// Only those that are not there yet.
+await Promise.all(Object.entries(traps).filter(([name]) => !recorded.traps[name]).map(async ([name, build]) => {
   const { issuer, asset } = await build();
   await chain.send(issuer, LOCK);
   recorded.traps[name] = asset.toString();

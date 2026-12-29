@@ -51,6 +51,8 @@ export class Chain {
     this.servers = this.network.rpc.map((url) => new rpc.Server(url));
     this.running = 0;
     this.waiting = [];
+    /** Nobody. It asks questions, so nobody can have given it a role. */
+    this.reader = Keypair.random().publicKey();
     this.horizon = new Horizon.Server(this.network.horizon);
   }
 
@@ -112,8 +114,8 @@ export class Chain {
     throw new Error('The new account did not show up');
   }
 
-  /** Signs, sends and waits. Testnet only, whatever the caller asks for. */
-  async send(keypair, operations, { source: account = keypair.publicKey() } = {}) {
+  /** Signs with one key or several, sends and waits. Testnet only, whatever the caller asks for. */
+  async send(keys, operations, { source: account = [keys].flat()[0].publicKey() } = {}) {
     if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
     const list = [operations].flat();
     const source = await this.patiently(() => this.rpc.getAccount(account));
@@ -122,14 +124,11 @@ export class Chain {
       networkPassphrase: this.network.passphrase,
     });
     list.forEach((operation) => builder.addOperation(operation));
-    let tx = builder.setTimeout(90).build();
+    let tx = builder.setTimebounds(0, await this.now() + 90).build();
     if (tx.operations[0].type === 'invokeHostFunction') {
-      const draft = tx;
-      const simulated = await this.patiently(() => this.rpc.simulateTransaction(draft));
-      if (simulated.error) throw new Refused(simulated.error);
-      tx = rpc.assembleTransaction(tx, simulated).build();
+      tx = rpc.assembleTransaction(tx, await this.dryRun(tx)).build();
     }
-    tx.sign(keypair);
+    tx.sign(...[keys].flat());
     const done = await this.finish(tx);
     return {
       hash: done.txHash,
@@ -170,6 +169,12 @@ export class Chain {
     return this.patiently(() => this.rpc.getLatestLedger());
   }
 
+  /** The network's time. The clock of a visitor can be wrong by minutes. */
+  async now() {
+    this.behind ??= Number((await this.latest()).closeTime) - Date.now() / 1000;
+    return Math.floor(Date.now() / 1000 + (this.behind || 0));
+  }
+
   call(keypair, contract, name, ...args) {
     return this.send(keypair, new Contract(contract).call(name, ...args));
   }
@@ -181,7 +186,7 @@ export class Chain {
 
   /** Runs a call without sending it. The answer names everybody who has to sign. */
   async simulate(contract, name, ...args) {
-    const source = new Account(Keypair.fromRawEd25519Seed(new Uint8Array(32)).publicKey(), '0');
+    const source = new Account(this.reader, '0');
     const tx = new TransactionBuilder(source, {
       fee: '100',
       networkPassphrase: this.network.passphrase,
@@ -189,9 +194,16 @@ export class Chain {
       .addOperation(new Contract(contract).call(name, ...args))
       .setTimeout(30)
       .build();
-    const simulated = await this.patiently(() => this.rpc.simulateTransaction(tx));
-    if (simulated.error) throw new Refused(simulated.error);
-    return simulated;
+    return this.dryRun(tx);
+  }
+
+  /** Only the network's own answer is a refusal. A server with a problem is asked again. */
+  dryRun(tx) {
+    return this.patiently(async () => {
+      const simulated = await this.rpc.simulateTransaction(tx);
+      if (!simulated.error) return simulated;
+      throw /HostError/.test(simulated.error) ? new Refused(simulated.error) : new Error(simulated.error);
+    });
   }
 
   async deploy(keypair, wasmHash, args = []) {

@@ -2,11 +2,11 @@
 // and the hacked bridge that the page uses.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
+import { Asset, Operation } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import * as axelar from './axelar.mjs';
 import { deployAsset, drawbridgeArgs, hashOf, upload } from './deployment.mjs';
-import { lock } from './issuer.mjs';
+import { lock } from './lock.mjs';
 
 // The link needs a token on another chain. This one was made by somebody else for
 // testing and is public. We only name it: nothing is sent to it.
@@ -18,8 +18,7 @@ const say = (...words) => console.log(new Date().toISOString().slice(11, 19), ..
 const out = { network: 'testnet', transactions: {} };
 const note = (name, hash) => { out.transactions[name] = hash; say(name, chain.link(hash)); };
 
-const [owner, issuer, holder, first] = await Promise.all([1, 2, 3, 4].map(() => chain.newAccount()));
-const guardians = [first, Keypair.random()];
+const [owner, issuer, holder, ...guardians] = await Promise.all([1, 2, 3, 4, 5].map(() => chain.newAccount()));
 mkdirSync(new URL('.secrets', root), { recursive: true });
 writeFileSync(new URL('.secrets/demo.json', root), JSON.stringify({
   owner: owner.secret(), issuer: issuer.secret(), holder: holder.secret(), guardians: guardians.map((g) => g.secret()),

@@ -2,20 +2,21 @@
 import { arg, units } from './chain.mjs';
 import { ask, entriesOf, list, symbol } from './contracts.mjs';
 
-/** The newest held mints for one address, newest first. */
+/** The newest held mints for one address, newest first. `unread` were too many or too old to read. */
 export async function heldFor(chain, drawbridge, to, newest = 2000) {
   const count = await ask(chain, drawbridge, 'held_count');
   if (count === undefined) throw new Error('That is not a Drawbridge');
   const ids = Array.from({ length: Math.min(count, newest) }, (_, i) => count - i);
-  const found = (await entriesOf(chain, drawbridge, ids.map((id) => list(symbol('Hold'), arg.u32(id)))))
-    .map(([[, id], hold]) => ({ id, ...hold })).filter((hold) => hold.to === to).sort((a, b) => b.id - a.id);
-  if (!found.length) return [];
+  const read = await entriesOf(chain, drawbridge, ids.map((id) => list(symbol('Hold'), arg.u32(id))));
+  const found = read.map(([[, id], hold]) => ({ id, ...hold })).filter((hold) => hold.to === to).sort((a, b) => b.id - a.id);
+  const answer = { unread: count - read.length };
+  if (!found.length) return Object.assign([], answer);
   // The asset refuses an address without a trustline, and one that is frozen.
   const { token } = await ask(chain, drawbridge, 'config');
   const canReceive = await ask(chain, token, 'authorized', arg.address(to)) === true;
-  return Promise.all(found.slice(0, 20).map(async (hold) => ({
+  return Object.assign(await Promise.all(found.slice(0, 20).map(async (hold) => ({
     ...hold, canReceive, outlook: await ask(chain, drawbridge, 'outlook', arg.u32(hold.id)),
-  })));
+  }))), answer);
 }
 
 const when = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });

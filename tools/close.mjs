@@ -1,29 +1,32 @@
 // npm run close -- CODE:ISSUER --key issuer.key --payer payer.key --owner G...
 //   --guardian G... --guardian G... --bridge C...=1000 [--confirm]
-// Testnet. Without --confirm it only shows what it would do. If it stopped
-// halfway, add --drawbridge C... to go on with the Drawbridge that it created.
+// Testnet. Without --confirm it checks everything and sends nothing. Give --key
+// more than once if the issuer needs several keys. If it stopped halfway, add
+// --drawbridge C... to go on with the Drawbridge that it created.
 import { parseArgs } from 'node:util';
 import { Chain, UNIT } from './chain.mjs';
 import { STATES, headline } from './check.mjs';
-import { issuerPaths, leftOpen, parseAsset, readIssuer } from './issuer.mjs';
+import { issuerPaths, leftOpen, parseAsset } from './issuer.mjs';
 import { keyFrom } from './keys.mjs';
+import { preflight } from './lock.mjs';
 import { setup } from './setup.mjs';
 import { accounts, reach } from './signing.mjs';
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    key: { type: 'string' },
-    payer: { type: 'string' },
-    owner: { type: 'string' },
-    guardian: { type: 'string', multiple: true, default: [] },
-    bridge: { type: 'string', multiple: true, default: [] },
-    drawbridge: { type: 'string' },
-    confirm: { type: 'boolean' },
-    'accept-unknown-allowances': { type: 'boolean' },
-  },
-});
-try {
+const many = { type: 'string', multiple: true, default: [] };
+const options = {
+  key: many,
+  payer: { type: 'string' },
+  owner: { type: 'string' },
+  guardian: many,
+  bridge: many,
+  drawbridge: { type: 'string' },
+  confirm: { type: 'boolean' },
+  'accept-unknown-allowances': { type: 'boolean' },
+  'end-other-assets': { type: 'boolean' },
+};
+
+async function run() {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options });
   const chain = new Chain('testnet');
   const asset = parseAsset(positionals[0]);
   const bridges = values.bridge.map((text) => {
@@ -31,40 +34,43 @@ try {
     if (!bridge) throw new Error('Name each bridge with its limit: --bridge C...=1000');
     return { bridge, limit: BigInt(limit) * UNIT };
   });
-  if (!values.owner || values.guardian.length < 2 || !bridges.length) {
-    throw new Error('Name an --owner, two or more --guardian and a --bridge');
-  }
-  const before = await readIssuer(chain, asset);
-  const open = leftOpen(issuerPaths(before, asset.code));
-  console.log(`Open on the issuer's side:\n${open.map((p) => `- ${p.name}: ${p.text}`).join('\n') || '- nothing'}`);
-  if (!before.allowances.complete && !values['accept-unknown-allowances']) {
-    throw new Error('This issuer is older than the events that public servers keep, so an old '
-      + 'spending permission could be missed. It ends by itself after about 180 days at most. '
-      + 'Pass --accept-unknown-allowances if you know there is none.');
-  }
-  const owner = (await accounts(chain, [values.owner])).get(values.owner);
-  if (owner && reach(owner).fewest === 1) {
-    console.log('\nOne key is enough to act as this owner. If it is lost or stolen, nobody can replace\nthe owner. Better use an account that needs several keys.');
-  }
+  if (!values.owner || !values.key.length) throw new Error('Name an --owner and the --key of the issuer');
+  const settings = {
+    owner: values.owner,
+    guardians: values.guardian,
+    acceptUnknown: values['accept-unknown-allowances'],
+    acceptOthers: values['end-other-assets'],
+  };
+  const key = values.key.map(keyFrom);
+
   if (!values.confirm) {
-    console.log('\nThis closes all of them and locks the issuer account FOR GOOD. Everything else it '
-      + 'does ends too: other assets, its home domain, its balance.\nRun again with --confirm.');
-  } else {
-    const { drawbridge, result } = await setup(chain, {
-      key: keyFrom(values.key),
-      payer: keyFrom(values.payer ?? values.key),
-      asset,
-      drawbridge: values.drawbridge,
-      acceptUnknown: values['accept-unknown-allowances'],
-      owner: values.owner,
-      guardians: values.guardian,
-      bridges,
-      report: ({ step, hash, drawbridge: id }) => console.log(`- ${step}${id ? `: ${id}` : ''}${hash ? `: ${chain.link(hash)}` : ''}`),
+    const before = await preflight(chain, key, asset, {
+      ...settings, bridges: bridges.map((b) => b.bridge), drawbridge: values.drawbridge,
     });
-    console.log(`\nDrawbridge: ${drawbridge}\n${headline(result)}`);
-    result.paths.forEach((p) => console.log(`${STATES[p.state].padEnd(18)}${p.name}: ${p.text}`));
+    const open = leftOpen(issuerPaths(before, asset.code));
+    console.log(`Open on the issuer's side:\n${open.map((p) => `- ${p.name}: ${p.text}`).join('\n') || '- nothing'}`);
+    const owner = (await accounts(chain, [values.owner].filter((a) => a.startsWith('G')))).get(values.owner);
+    if (owner && reach(owner).fewest === 1) {
+      console.log('\nOne key is enough to act as this owner. If it is lost or stolen, nobody can replace\nthe owner. Better use an account that needs several keys.');
+    }
+    console.log('\nThis closes all of them, ends every sale of the issuer, and locks the issuer account\nFOR GOOD. Its home domain and its balance stay as they are for ever.\nNothing was sent. Run again with --confirm.');
+    return;
   }
-} catch (error) {
-  console.error(`\n${error.message}`);
-  process.exitCode = 1;
+  const { drawbridge, result } = await setup(chain, {
+    ...settings,
+    key,
+    payer: values.payer ? keyFrom(values.payer) : key[0],
+    asset,
+    drawbridge: values.drawbridge,
+    bridges,
+    report: ({ step, hash, drawbridge: id }) => console.log(`- ${step}${id ? `: ${id}` : ''}${hash ? `: ${chain.link(hash)}` : ''}`),
+  });
+  console.log(`\nDrawbridge: ${drawbridge}\n${headline(result)}`);
+  result.paths.forEach((p) => console.log(`${STATES[p.state].padEnd(18)}${p.name}: ${p.text}`));
 }
+
+run().catch((error) => {
+  const flag = /also made/.test(error.message) ? ' with --end-other-assets' : ' with --accept-unknown-allowances';
+  console.error(`\n${error.message}${error.message.endsWith('say so') ? flag : ''}`);
+  process.exitCode = 1;
+});

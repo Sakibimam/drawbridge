@@ -45,7 +45,8 @@ button.plain:hover:enabled { background: var(--barrier); }
 #answer { margin-top: 1.6rem; scroll-margin-top: 1rem; }
 #answer:empty { margin: 0; }
 .verdict h2 { max-width: 30ch; overflow-wrap: anywhere; }
-.door p, .door h3 { overflow-wrap: anywhere; }
+.door p, .door h3, #choices button, #held { overflow-wrap: anywhere; }
+#answer:focus { outline: none; }
 .verdict p { margin-top: 0.4rem; }
 .waiting { animation: wait 1.6s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: 0.45; } }

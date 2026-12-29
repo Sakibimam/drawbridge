@@ -104,7 +104,7 @@ export async function whoCan(chain, id, name, args, candidates) {
     try {
       const { result } = await chain.simulate(id, name, ...args(candidate));
       const signers = (result.auth ?? []).map(({ credentials: c }) => c.address ?? c.addressV2)
-        .filter(Boolean).map(({ address }) => Address.fromScAddress(address).toString());
+        .map((c) => (c ? Address.fromScAddress(c.address).toString() : chain.reader));
       return signers[0];
     } catch (error) {
       if (error.name !== 'Refused') throw error;
