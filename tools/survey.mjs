@@ -72,7 +72,7 @@ await Promise.all(Array.from({ length: AT_ONCE }, async () => {
     try {
       results.push(await check(chain, asset));
     } catch (error) {
-      failed.push({ asset, reason: error.message.slice(0, 200) });
+      if (!error.message.startsWith('Lumens')) failed.push({ asset, reason: error.message.slice(0, 200) });
     }
     console.log(`${full.length - queue.length}/${full.length} ${asset.slice(0, 20)} ${Date.now() - start} ms`);
   }

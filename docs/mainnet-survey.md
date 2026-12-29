@@ -76,6 +76,4 @@ safeguards. We cannot see those from here.
 4. Limits only count when the bridge runs code that is listed in
    [`tools/known.mjs`](../tools/known.mjs).
 
-1 checks gave no answer: CAS3J7GYLGXM (Lumens have no issuer. Nobody can print them).
-
 Raw results: [`deployments/mainnet-survey.json`](../deployments/mainnet-survey.json).

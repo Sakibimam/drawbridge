@@ -60,8 +60,8 @@ npm run check -- CODE:ISSUER --testnet
 
 On 2026-12-29 we read the 994 classic assets among the 1000 best rated on StellarExpert.
 
-- **542 of 994** have an issuer whose own keys can still print any amount. For 490, one key is enough.
-- **445** issuers are locked. We checked 442 of them in full, and for 432 nobody can print any more by any way that we know. Forgotten leftovers are rare.
+- **543 of 994** have an issuer whose own keys can still print any amount. For 491, one key is enough.
+- **444** issuers are locked. We checked 444 of them in full, and for 434 nobody can print any more by any way that we know. Forgotten leftovers are rare.
 - **Bridges are the larger question.** We recognised a bridge that may mint for 11 tokens. For 6, no limit is set on Stellar. For 2 more, the limit is larger than everything that exists.
 
 These are facts from the ledger, not judgements. One key can be shared by several people, an issuer that can print is normal for a stablecoin, and other chains may have limits that we cannot see.
@@ -142,12 +142,14 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 - Most of the guardian keys together can block every change for ever. With two or three guardians, that is two stolen keys.
 - The owner can freeze and claw back at once, if the issuer turned those powers on before the lock.
 - The check cannot see limits on other chains, agreements off the ledger, or several people behind one key. It cannot see spending permissions that are older than about 7 days, unless the issuer has been silent for half a year. It says so each time.
+- A mint over the limit that goes to a contract is refused, not held, because the contract could be told that the units are there. The bridge can send it again when there is room. This also applies to people with a contract wallet.
+- A bridge transfer that also calls a contract is untested. Axelar would give that contract the address of Drawbridge as the token, and Drawbridge has no `transfer`.
 - It does not protect tokens that a bridge keeps in its own vault.
 
 ## Work on it
 
 ```
-npm test                 # 51 contract tests and 16 tool tests, needs Rust 1.97
+npm test                 # 55 contract tests and 18 tool tests, needs Rust 1.97
 npm run test:check       # the checker against every trap on testnet
 npm run test:lock        # the whole demo without the page, about 100 seconds
 npm run test:setup       # mistakes that the setup has to refuse

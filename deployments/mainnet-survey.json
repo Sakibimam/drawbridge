@@ -602,10 +602,5 @@
       ]
     }
   ],
-  "failed": [
-    {
-      "asset": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
-      "reason": "Lumens have no issuer. Nobody can print them"
-    }
-  ]
+  "failed": []
 }
