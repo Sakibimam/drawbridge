@@ -20,6 +20,7 @@
     "ways": "node tools/ways.mjs",
     "survey": "node tools/survey.mjs",
     "test:check": "node tools/test-check.mjs",
+    "test:setup": "node tools/test-setup.mjs",
     "test:lock": "node tools/test-lock.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },
