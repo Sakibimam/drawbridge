@@ -26,13 +26,16 @@ pub enum Error {
     /// Limit 0. Nothing held for this bridge can be released.
     BridgeClosed = 212,
     Expired = 213,
-    /// The bridge was cut or closed after this was proposed or approved.
+    /// The limit of the bridge changed after this was proposed.
     Outdated = 214,
     /// The owner or enough guardians objected to it.
     Stopped = 215,
     /// This mint was created already.
     Released = 216,
     TooManyBridges = 217,
+    /// Another contract or account is the admin of the asset, so a held mint
+    /// could never be created. The bridge has to try again later.
+    NotInControl = 218,
 }
 
 #[contracttype]
@@ -55,8 +58,10 @@ pub struct Lane {
     pub meter: Meter,
     /// Counts seven windows, so that a slow theft is noticed. See `WEEK`.
     pub week: Meter,
-    /// Goes up when the limit is cut, which voids raises and approvals before.
-    pub cuts: u32,
+    /// Goes up when the bridge is paused, which voids approvals before.
+    pub pauses: u32,
+    /// Goes up with every new limit, which voids proposals before.
+    pub changes: u32,
 }
 
 #[contracttype]
@@ -72,6 +77,7 @@ pub struct Room {
 pub struct Hold {
     pub bridge: Address,
     pub to: Address,
+    /// What was not created yet.
     pub amount: i128,
     pub ready_at: u64,
     pub state: State,
@@ -82,8 +88,8 @@ pub struct Hold {
 pub enum State {
     /// Nobody decided anything. It passes when it fits the limit.
     Waiting,
-    /// The owner let it pass the limit. Holds `Lane::cuts` of that moment, so
-    /// closing the bridge voids the approval.
+    /// The owner let it pass the limit. Holds `Lane::pauses` of that moment. If
+    /// the bridge was paused since, this counts as `Waiting`.
     Approved(u32),
     Cancelled,
     Released,
@@ -93,13 +99,16 @@ pub enum State {
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outlook {
-    /// Can be released from this time on. For a mint that waits for room this
-    /// is the earliest time, because newer mints use the same limit.
+    /// All of it can be released from this time on. For a mint that waits for
+    /// room that is the earliest time, because newer mints use the same limit.
+    /// Parts of it can be released before.
     From(u64),
     /// Larger than the limit. Only the owner can let it pass.
     NeedsOwner,
     /// The bridge is paused. The owner can approve it or open the bridge.
     Paused,
+    /// Drawbridge is not the admin of the asset.
+    NotInControl,
     Cancelled,
     Released,
 }
@@ -122,7 +131,8 @@ pub struct Proposal {
     pub change: Change,
     pub ready_at: u64,
     pub expires_at: u64,
-    pub cuts: u32,
+    /// `Lane::changes` when it was proposed.
+    pub changes: u32,
 }
 
 #[contractevent]
@@ -170,6 +180,9 @@ pub struct Reopened {
 pub struct Released {
     #[topic]
     pub id: u32,
+    pub amount: i128,
+    /// What stays held.
+    pub left: i128,
 }
 
 #[contractevent]

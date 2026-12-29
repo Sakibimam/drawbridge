@@ -35,11 +35,15 @@ fn a_transfer_that_only_came_at_a_busy_time_needs_nobody() {
     assert_eq!(w.balance(), 900);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::TooEarly)));
     w.wait(WAIT);
+    // Half of it fits today, the other half tomorrow.
+    w.gate.release(&1);
+    assert_eq!(w.balance(), 1_000);
+    assert_eq!(w.gate.held(&1).unwrap().amount, 100);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::OverLimit)));
     w.wait(DAY + 2 * WAIT);
     w.gate.release(&1);
     assert_eq!(w.balance(), 1_100);
-    assert_eq!(w.gate.room(&w.axelar.address).unwrap().used, 200);
+    assert_eq!(w.gate.room(&w.axelar.address).unwrap().used, 100);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::Released)));
     assert_eq!(w.gate.try_release(&2), Err(Ok(Error::NoSuchHold)));
 }
@@ -170,10 +174,10 @@ fn a_held_transfer_says_when_it_arrives() {
     w.axelar(200);
     w.axelar(1_001);
     assert_eq!(w.gate.outlook(&2), Some(Outlook::NeedsOwner));
-    // The promise is exact: refused one second before, released on time.
+    // The promise is exact: not all of it one second before, and all on time.
     let at = from(1);
     w.wait(at - now() - 1);
-    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::OverLimit)));
+    assert_eq!(w.gate.room(&w.axelar.address).unwrap().room, 100);
     w.wait(1);
     w.gate.release(&1);
     assert_eq!(w.gate.outlook(&1), Some(Outlook::Released));
@@ -199,6 +203,28 @@ fn every_bridge_is_listed_even_when_it_is_paused() {
         w.layerzero.address.clone(),
     ];
     assert_eq!(w.gate.bridges(), both);
+}
+
+#[test]
+fn a_paused_bridge_gives_its_place_to_a_new_one() {
+    let w = World::before_control();
+    for _ in 0..18 {
+        w.gate.set_limit(&Address::generate(&w.env), &LIMIT);
+    }
+    let new = Address::generate(&w.env);
+    assert_eq!(
+        w.gate.try_set_limit(&new, &LIMIT),
+        Err(Ok(Error::TooManyBridges))
+    );
+    w.gate.close(&w.guardian, &w.axelar.address);
+    w.gate.set_limit(&new, &LIMIT);
+    let listed = w.gate.bridges();
+    assert!(listed.len() == 20 && listed.contains(&new));
+    assert!(!listed.contains(&w.axelar.address));
+    // If it comes back, it is listed again.
+    w.gate.close(&w.guardian, &new);
+    w.gate.set_limit(&w.axelar.address, &LIMIT);
+    assert!(w.gate.bridges().contains(&w.axelar.address));
 }
 
 #[test]

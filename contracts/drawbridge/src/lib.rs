@@ -127,32 +127,50 @@ impl Drawbridge {
 
     // ---- Held mints ---------------------------------------------------------
 
-    /// Creates a held mint once it may pass. Anyone may call it.
+    /// Creates a held mint once it may pass. Anyone may call it. If the bridge
+    /// has room for a part only, that part is created and the rest stays held, so
+    /// a trickle of tiny mints cannot keep a large one waiting for ever. A mint
+    /// that is larger than the whole limit gets no parts.
     pub fn release(env: Env, id: u32) -> Result<(), Error> {
         let mut hold = hold(&env, id)?;
-        let now = env.ledger().timestamp();
-        let config = config(&env);
-        let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
         match hold.state {
             State::Cancelled => return Err(Error::Cancelled),
             State::Released => return Err(Error::Released),
-            State::Approved(cuts) if cuts != lane.cuts => return Err(Error::Outdated),
-            _ if now < hold.ready_at => return Err(Error::TooEarly),
-            State::Approved(_) => {}
-            State::Waiting => {
-                if lane.meter.limit == 0 {
-                    return Err(Error::BridgeClosed);
-                }
-                if !lane.charge(now, config.window, hold.amount) {
-                    return Err(Error::OverLimit);
-                }
-                write(&env, &Key::Lane(hold.bridge.clone()), &lane);
-            }
+            _ => {}
         }
-        hold.state = State::Released;
+        let now = env.ledger().timestamp();
+        if now < hold.ready_at {
+            return Err(Error::TooEarly);
+        }
+        let config = config(&env);
+        let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
+        let amount = if hold.approved(&lane) {
+            hold.amount
+        } else if lane.meter.limit == 0 {
+            return Err(Error::BridgeClosed);
+        } else if hold.amount > lane.meter.limit {
+            return Err(Error::OverLimit);
+        } else {
+            let part = hold.amount.min(lane.room(now, config.window));
+            if part == 0 {
+                return Err(Error::OverLimit);
+            }
+            lane.charge(now, config.window, part);
+            write(&env, &Key::Lane(hold.bridge.clone()), &lane);
+            part
+        };
+        if amount == hold.amount {
+            hold.state = State::Released;
+        }
+        hold.amount -= amount;
         write(&env, &Key::Hold(id), &hold);
-        Released { id }.publish(&env);
-        create(&env, &config, hold.bridge, hold.to, hold.amount);
+        Released {
+            id,
+            amount,
+            left: hold.amount,
+        }
+        .publish(&env);
+        create(&env, &config, hold.bridge, hold.to, amount);
         Ok(())
     }
 
@@ -164,7 +182,7 @@ impl Drawbridge {
         if hold.state == State::Cancelled {
             return Err(Error::Cancelled);
         }
-        hold.state = State::Approved(cuts(&env, &hold.bridge));
+        hold.state = State::Approved(lane(&env, &hold.bridge).map_or(0, |l| l.pauses));
         let ready_at = wait_again(&env, id, hold);
         Approved { id, ready_at }.publish(&env);
         Ok(ready_at)
@@ -202,7 +220,7 @@ impl Drawbridge {
     // ---- Settings -----------------------------------------------------------
 
     /// Pauses one bridge at once. New mints are held, held ones stay held, and
-    /// approvals and raises that wait are void.
+    /// approvals and proposals for it that wait are void.
     pub fn close(env: Env, by: Address, bridge: Address) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
         let lane = lane(&env, &bridge).ok_or(Error::NotABridge)?;
@@ -258,7 +276,7 @@ impl Drawbridge {
         }
         match proposal.change {
             Change::Limit(bridge, limit) => {
-                if cuts(&env, &bridge) != proposal.cuts {
+                if changes(&env, &bridge) != proposal.changes {
                     return Err(Error::Outdated);
                 }
                 raise(&env, &config, bridge, limit)?;
@@ -271,7 +289,8 @@ impl Drawbridge {
             }
             Change::Guardians(guardians) => {
                 appoint(&env, &mut config, guardians)?;
-                // The new guardians get a full wait to look at everything.
+                // The new guardians get a full wait to look at every proposal.
+                // Approved mints go on. The guardians before saw those.
                 void(&env, count(&env, &Key::Proposals));
             }
             Change::HandOver(address) => asset(&env, &config).set_admin(&address),
@@ -326,7 +345,7 @@ impl Drawbridge {
         in_control(&env, &config(&env))
     }
 
-    /// Every bridge that ever had a limit, so nothing that can mint is hidden.
+    /// Every bridge that can mint, and paused ones until their place is needed.
     pub fn bridges(env: Env) -> Vec<Address> {
         bridges(&env)
     }
@@ -345,14 +364,16 @@ impl Drawbridge {
     /// When a held mint can arrive, or what it is waiting for.
     pub fn outlook(env: Env, id: u32) -> Option<Outlook> {
         let hold: Hold = read(&env, &Key::Hold(id))?;
+        let config = config(&env);
         let lane = lane(&env, &hold.bridge)?;
         let now = env.ledger().timestamp();
         Some(match hold.state {
             State::Cancelled => Outlook::Cancelled,
             State::Released => Outlook::Released,
-            State::Approved(cuts) if cuts == lane.cuts => Outlook::From(hold.ready_at),
+            _ if !in_control(&env, &config) => Outlook::NotInControl,
+            _ if hold.approved(&lane) => Outlook::From(hold.ready_at),
             _ if lane.meter.limit == 0 => Outlook::Paused,
-            _ => match lane.fits_at(now.max(hold.ready_at), config(&env).window, hold.amount) {
+            _ => match lane.fits_at(now.max(hold.ready_at), config.window, hold.amount) {
                 Some(at) => Outlook::From(at),
                 None => Outlook::NeedsOwner,
             },
@@ -409,6 +430,11 @@ fn bridge_mint(env: &Env, bridge: Address, to: Address, amount: i128) -> Result<
         create(env, &config, bridge, to, amount);
         return Ok(());
     }
+    // A mint within the limit fails by itself then, and the bridge can retry it.
+    // A held one must not be accepted either.
+    if !in_control(env, &config) {
+        return Err(Error::NotInControl);
+    }
     let id = next(env, &Key::Holds);
     let ready_at = now + config.wait;
     let hold = Hold {
@@ -454,16 +480,27 @@ fn wait_again(env: &Env, id: u32, mut hold: Hold) -> u64 {
 
 // ---- Limits -----------------------------------------------------------------
 
+impl Hold {
+    fn approved(&self, lane: &Lane) -> bool {
+        self.state == State::Approved(lane.pauses)
+    }
+}
+
 impl Lane {
     fn new(env: &Env) -> Self {
         Self {
             meter: Meter::new(env, 0),
             week: Meter::new(env, 0),
-            cuts: 0,
+            pauses: 0,
+            changes: 0,
         }
     }
 
     fn set(&mut self, limit: i128) {
+        self.changes += 1;
+        if limit == 0 {
+            self.pauses += 1;
+        }
         self.meter.limit = limit;
         self.week.limit = limit.saturating_mul(WEEK);
     }
@@ -490,7 +527,6 @@ impl Lane {
 
 fn cut(env: &Env, bridge: Address, mut lane: Lane, limit: i128) {
     lane.set(limit);
-    lane.cuts += 1;
     write(env, &Key::Lane(bridge.clone()), &lane);
     LimitSet { bridge, limit }.publish(env);
 }
@@ -500,18 +536,17 @@ fn raise(env: &Env, config: &Config, bridge: Address, limit: i128) -> Result<(),
     if bridge == config.owner || config.guardians.contains(&bridge) {
         return Err(Error::RoleConflict);
     }
-    let mut lane = match lane(env, &bridge) {
-        Some(lane) => lane,
-        None => {
-            let mut bridges = bridges(env);
-            if bridges.len() == MAX_BRIDGES {
-                return Err(Error::TooManyBridges);
-            }
-            bridges.push_back(bridge.clone());
-            env.storage().instance().set(&Key::Bridges, &bridges);
-            Lane::new(env)
+    let mut bridges = bridges(env);
+    if !bridges.contains(&bridge) {
+        if bridges.len() == MAX_BRIDGES {
+            let paused = |b: &Address| lane(env, b).is_some_and(|l| l.meter.limit == 0);
+            let free = bridges.iter().position(|b| paused(&b));
+            bridges.remove(free.ok_or(Error::TooManyBridges)? as u32);
         }
-    };
+        bridges.push_back(bridge.clone());
+        env.storage().instance().set(&Key::Bridges, &bridges);
+    }
+    let mut lane = lane(env, &bridge).unwrap_or_else(|| Lane::new(env));
     lane.set(limit);
     write(env, &Key::Lane(bridge.clone()), &lane);
     LimitSet { bridge, limit }.publish(env);
@@ -519,9 +554,9 @@ fn raise(env: &Env, config: &Config, bridge: Address, limit: i128) -> Result<(),
 }
 
 fn propose(env: &Env, config: &Config, change: Change) -> Result<u32, Error> {
-    let cuts = match &change {
+    let changes = match &change {
         Change::Limit(_, limit) if *limit < 0 => return Err(Error::BadAmount),
-        Change::Limit(bridge, _) => cuts(env, bridge),
+        Change::Limit(bridge, _) => changes(env, bridge),
         _ => 0,
     };
     let id = next(env, &Key::Proposals);
@@ -530,7 +565,7 @@ fn propose(env: &Env, config: &Config, change: Change) -> Result<u32, Error> {
         change: change.clone(),
         ready_at,
         expires_at: ready_at + GRACE,
-        cuts,
+        changes,
     };
     write(env, &Key::Proposal(id), &proposal);
     Proposed {
@@ -617,8 +652,8 @@ fn lane(env: &Env, bridge: &Address) -> Option<Lane> {
     read(env, &Key::Lane(bridge.clone()))
 }
 
-fn cuts(env: &Env, bridge: &Address) -> u32 {
-    lane(env, bridge).map_or(0, |l| l.cuts)
+fn changes(env: &Env, bridge: &Address) -> u32 {
+    lane(env, bridge).map_or(0, |l| l.changes)
 }
 
 fn hold(env: &Env, id: u32) -> Result<Hold, Error> {

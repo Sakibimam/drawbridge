@@ -1,7 +1,7 @@
 //! Each test is one thing a thief would try.
 mod common;
 use common::*;
-use drawbridge::{Change, Error};
+use drawbridge::{Change, Error, Outlook};
 use soroban_sdk::{testutils::Address as _, vec, Address, IntoVal};
 
 const FORGED: i128 = 1_000_000;
@@ -93,7 +93,7 @@ fn closing_a_bridge_stops_new_held_and_approved_mints_in_one_call() {
     w.wait(10 * DAY);
     for (id, why) in [
         (1, Error::BridgeClosed),
-        (2, Error::Outdated),
+        (2, Error::BridgeClosed),
         (3, Error::BridgeClosed),
     ] {
         assert_eq!(w.gate.try_release(&id), Err(Ok(why)));
@@ -427,4 +427,94 @@ fn a_mint_that_cannot_arrive_uses_up_nothing() {
     w.wait(WAIT);
     assert!(w.gate.try_release(&1).is_err());
     assert!(w.gate.held(&1).is_some(), "still there for a later try");
+}
+
+// ---- Found by fresh attackers on 29 Dec 2026 -------------------------------
+
+/// An approval that a pause made void counts as a normal hold, not as a dead one.
+#[test]
+fn a_void_approval_does_not_strand_an_honest_transfer() {
+    let w = World::new();
+    w.axelar(900);
+    w.axelar(200);
+    w.axelar(FORGED);
+    w.gate.approve(&1);
+    w.gate.cancel(&w.guardian, &2);
+    let id = w.gate.set_limit(&w.axelar.address, &LIMIT).unwrap();
+    w.wait(WAIT);
+    w.gate.apply(&id);
+    let Some(Outlook::From(at)) = w.gate.outlook(&1) else {
+        panic!("no time");
+    };
+    w.wait(at - w.env.ledger().timestamp());
+    w.gate.release(&1);
+    assert_eq!(w.balance(), 1_100);
+}
+
+#[test]
+fn a_smaller_limit_keeps_approvals() {
+    let w = World::new();
+    w.axelar(50_000);
+    w.gate.approve(&1);
+    w.gate.set_limit(&w.axelar.address, &950);
+    w.wait(WAIT);
+    w.gate.release(&1);
+    assert_eq!(w.balance(), 50_000);
+}
+
+/// A hold that can never be created would swallow the bridge's message.
+#[test]
+fn after_a_hand_over_no_message_is_swallowed() {
+    let w = World::new();
+    w.axelar(900);
+    w.axelar(200);
+    let id = w.gate.propose(&Change::HandOver(Address::generate(&w.env)));
+    w.wait(WAIT);
+    w.gate.apply(&id);
+    assert_eq!(w.gate.outlook(&1), Some(Outlook::NotInControl));
+    let bridge = &w.axelar.address;
+    for amount in [1, 5_000] {
+        assert!(w.gate.try_mint_from(bridge, &w.holder, &amount).is_err());
+    }
+    assert_eq!(w.gate.held_count(), 1);
+}
+
+/// One unit a day from a stranger must not keep a large transfer waiting.
+#[test]
+fn dust_does_not_starve_a_large_transfer() {
+    let w = World::new();
+    w.axelar(1);
+    w.axelar(LIMIT);
+    for _ in 0..3 {
+        w.axelar(1);
+        w.wait(DAY);
+        let _ = w.gate.try_release(&1);
+    }
+    assert_eq!(w.gate.outlook(&1), Some(Outlook::Released));
+}
+
+/// The owner corrects a typing error with a second proposal.
+#[test]
+fn a_newer_limit_voids_older_proposals() {
+    let w = World::new();
+    let bridge = &w.axelar.address;
+    let typo = w.gate.set_limit(bridge, &FORGED).unwrap();
+    let right = w.gate.set_limit(bridge, &2_000).unwrap();
+    w.wait(WAIT);
+    w.gate.apply(&right);
+    assert_eq!(w.gate.try_apply(&typo), Err(Ok(Error::Outdated)));
+}
+
+#[test]
+fn a_pause_by_proposal_voids_as_much_as_any_other() {
+    let w = World::new();
+    let bridge = &w.axelar.address;
+    w.axelar(FORGED);
+    w.gate.approve(&1);
+    let raise = w.gate.set_limit(bridge, &500_000).unwrap();
+    let pause = w.gate.propose(&Change::Limit(bridge.clone(), 0));
+    w.wait(WAIT);
+    w.gate.apply(&pause);
+    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::BridgeClosed)));
+    assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Outdated)));
 }
