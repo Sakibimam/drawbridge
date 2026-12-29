@@ -20,7 +20,7 @@ export async function createTrial(chain, bridge, report = () => {}) {
   const second = Keypair.random();
   const asset = new Asset('MYCOIN', issuer.publicKey());
   report('Accounts are ready');
-  const { sequence } = await chain.rpc.getLatestLedger();
+  const { sequence } = await chain.latest();
   await chain.call(issuer, bridge, 'connect', arg.address(issuer.publicKey()),
     arg.bytes(asset.toXDRObject().toXDR()), arg.address(thief.publicKey()), arg.i128(5n * MILLION), arg.u32(sequence + MONTH));
   report('The token exists and the bridge can print it');
@@ -54,7 +54,7 @@ export async function steal(chain, w, report = () => {}) {
     key: async () => {
       const payment = Operation.payment({ destination: w.thief.publicKey(), asset: w.asset, amount: '1000000' });
       // Sent without a simulation, so that the network itself has to refuse it.
-      const source = await chain.rpc.getAccount(w.issuer.publicKey());
+      const source = await chain.patiently(() => chain.rpc.getAccount(w.issuer.publicKey()));
       const tx = new TransactionBuilder(source, { fee: '10000', networkPassphrase: chain.network.passphrase })
         .addOperation(payment).setTimeout(60).build();
       tx.sign(w.second);
@@ -84,7 +84,10 @@ export async function steal(chain, w, report = () => {}) {
     if (name !== 'offer') report(name, results[name]);
   };
   const before = await held(chain, w);
-  await Promise.all([run('bridge'), run('key'), run('allowance').then(() => run('offer'))]);
+  // If one cannot be sent, the others still finish before anybody tries again.
+  const ends = await Promise.allSettled([run('bridge'), run('key'), run('allowance').then(() => run('offer'))]);
+  const broken = ends.find((end) => end.status === 'rejected');
+  if (broken) throw broken.reason;
   // An order that nobody fills is no error, so the balance has to tell.
   const total = await held(chain, w) - before;
   const others = ['bridge', 'key', 'allowance'].reduce((sum, name) => sum + results[name].printed, 0n);
@@ -93,7 +96,7 @@ export async function steal(chain, w, report = () => {}) {
   return { total, results };
 }
 
-/** What the issuer does. `you` becomes the owner. */
+/** What the issuer does. `you` becomes the owner. Can be called again if it stopped halfway. */
 export async function repair(chain, w, report) {
   const { drawbridge, result } = await setup(chain, {
     payer: w.you,
@@ -102,9 +105,13 @@ export async function repair(chain, w, report) {
     owner: w.you.publicKey(),
     guardians: [w.guardian.publicKey(), w.spare.publicKey()],
     bridges: [{ bridge: w.bridge, limit: LIMIT }],
+    drawbridge: w.created,
     handOver: (to) => chain.send(w.second, new Contract(w.bridge).call('hand_over', arg.address(w.token), arg.address(to)),
       { source: w.issuer.publicKey() }),
-    report,
+    report: (news) => {
+      w.created ??= news.drawbridge;
+      report?.(news);
+    },
   });
   w.drawbridge = drawbridge;
   return result;

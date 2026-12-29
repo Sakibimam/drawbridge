@@ -13,6 +13,8 @@ const choices = $('#choices');
 const answer = $('#answer');
 /** Goes up with each question, so that a slow old answer never replaces a new one. */
 let turn = 0;
+let search = 0;
+let timer;
 
 const complete = (text) => StrKey.isValidContract(text)
   || (/^[A-Za-z0-9]{1,12}[:\-\s]+G[A-Z2-7]{55}(-\d)?$/.test(text));
@@ -20,11 +22,11 @@ const complete = (text) => StrKey.isValidContract(text)
 export function startChecker() {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    clearTimeout(timer);
     const text = input.value.trim();
     if (complete(text)) ask(text);
     else choose(text, true);
   });
-  let timer;
   input.addEventListener('input', () => {
     clearTimeout(timer);
     choices.replaceChildren();
@@ -35,7 +37,9 @@ export function startChecker() {
     button.onclick = () => ask(button.dataset.asset);
   });
   const shared = () => {
-    const [, network, asset] = /^#(mainnet|testnet)=(.+)$/.exec(decodeURIComponent(location.hash)) ?? [];
+    let hash = '';
+    try { hash = decodeURIComponent(location.hash); } catch { /* not a link of ours */ }
+    const [, network, asset] = /^#(mainnet|testnet)=(.+)$/.exec(hash) ?? [];
     if (asset && complete(asset)) ask(asset, network);
   };
   addEventListener('hashchange', shared);
@@ -48,7 +52,7 @@ async function choose(text, submitted) {
     if (submitted) say('Type a token name, or paste CODE:ISSUER or a contract address.');
     return;
   }
-  const mine = ++turn;
+  const mine = ++search;
   let records;
   try {
     const url = `https://api.stellar.expert/explorer/public/asset?search=${encodeURIComponent(text)}&sort=rating&order=desc&limit=6`;
@@ -56,10 +60,10 @@ async function choose(text, submitted) {
     if (!found.ok) throw new Error(String(found.status));
     records = (await found.json())._embedded.records;
   } catch {
-    if (mine === turn && submitted) say('The name search does not answer right now. Paste CODE:ISSUER or a contract address instead.');
+    if (mine === search && submitted) say('The name search does not answer right now. Paste CODE:ISSUER or a contract address instead.');
     return;
   }
-  if (mine !== turn) return;
+  if (mine !== search) return;
   const known = records.filter((r) => r.asset !== 'XLM');
   choices.replaceChildren(...known.map((r) => {
     const [code, issuer] = r.asset.split('-');
@@ -80,17 +84,24 @@ function say(text, waiting = false) {
   answer.replaceChildren(make('p', waiting ? 'waiting' : '', text));
 }
 
-async function ask(asset, network = 'mainnet') {
+async function ask(asset, network) {
   const mine = ++turn;
-  const chain = chains[network];
+  search += 1;
+  let chain = chains[network ?? 'mainnet'];
   choices.replaceChildren();
   input.value = asset;
-  history.replaceState(null, '', `#${network}=${asset}`);
   say('Reading the issuer, its offers and permissions, and every contract that may print.', true);
   answer.scrollIntoView({ block: 'nearest' });
   let result;
   try {
-    result = await check(chain, asset);
+    result = await check(chain, asset).catch((error) => {
+      if (network || !/^(There is no live contract|Nobody has issued)/.test(error.message)) throw error;
+      chain = chains.testnet;
+      return check(chain, asset).catch(() => { throw new Error('Neither mainnet nor testnet has that token'); });
+    });
+    if (mine !== turn) return;
+    history.replaceState(null, '', `#${chain.network.name}=${asset}`);
+    show(chain, result);
   } catch (error) {
     if (mine !== turn) return;
     console.error(error);
@@ -98,14 +109,15 @@ async function ask(asset, network = 'mainnet') {
     say(ours ? `${error.message}.` : 'The public servers did not answer. Wait a moment, then check again.');
     return;
   }
-  if (mine === turn) show(chain, result);
-  if (mine === turn && result.admin?.startsWith('C')) await showLimit(chain, result, mine);
+  if (result.admin?.startsWith('C')) await showLimit(chain, result, mine);
 }
 
 function show(chain, result) {
   const head = make('div', 'verdict');
   head.append(make('h2', '', headline(result)));
-  if (result.supply !== undefined) head.append(make('p', '', `${units(result.supply, result.decimals)} ${result.code} exist${chain.network.name === 'testnet' ? ' on testnet' : ''}.`));
+  if (result.pasted) head.append(make('p', '', `You pasted a contract that can print ${result.code}. This is about ${result.code} itself.`));
+  if (chain.network.name === 'testnet') head.append(make('p', '', 'This is a test token on testnet.'));
+  if (result.supply !== undefined) head.append(make('p', '', `${units(result.supply, result.decimals)} ${result.code} exist.`));
   const list = make('div');
   doors(list, result.paths, { chain, open: (next) => ask(next, chain.network.name) });
   const note = make('p', 'note', 'This is what the ledger shows, not a judgement of the project. One key can still be shared by several people, and other chains can have limits that nobody can see from here.');

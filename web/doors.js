@@ -19,6 +19,23 @@ export const make = (tag, className, text) => {
   return element;
 };
 
+/**
+ * Runs `action` once per press. The button is not really disabled meanwhile, or
+ * people with a keyboard would lose their place on the page.
+ */
+export function onPress(button, action) {
+  let running = false;
+  button.removeAttribute('aria-disabled');
+  button.onclick = async () => {
+    if (running) return;
+    running = true;
+    button.setAttribute('aria-disabled', 'true');
+    await action();
+    running = false;
+    button.removeAttribute('aria-disabled');
+  };
+}
+
 export function link(text, href) {
   const a = make('a', '', text);
   Object.assign(a, { href, target: '_blank', rel: 'noopener' });

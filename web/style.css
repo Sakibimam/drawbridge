@@ -26,7 +26,7 @@ h3 { font-size: 1.0625rem; font-weight: 800; line-height: 1.3; }
 form { margin-top: 1.4rem; max-width: 40rem; }
 label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
 input { width: 100%; min-width: 0; min-height: 3.5rem; padding: 0.7rem 0.9rem 0.6rem; border: 3px solid var(--river); border-radius: 4px; background: var(--paper); color: var(--river); font: 600 1.125rem/1.2 'Overpass Variable', sans-serif; text-overflow: ellipsis; }
-input::placeholder { color: #5b7d85; }
+input::placeholder { color: #4b6a72; }
 .field { display: flex; }
 .field input { border-right: 0; border-radius: 4px 0 0 4px; }
 .field button { width: auto; margin: 0; padding-inline: 1.4rem; border: 3px solid var(--river); border-radius: 0 4px 4px 0; }
@@ -38,13 +38,14 @@ input::placeholder { color: #5b7d85; }
 
 button { display: block; width: 100%; max-width: 30rem; min-height: 3.5rem; margin-top: 0.6rem; padding: 0.7rem 1rem 0.6rem; border: 0; border-radius: 4px; background: var(--barrier); color: var(--river); font: 800 1.2rem/1.2 'Overpass Variable', sans-serif; cursor: pointer; }
 button:hover:enabled { background: #ffd34a; }
-button:disabled { background: #b9cbce; color: #3c626a; cursor: default; }
+button[aria-disabled] { background: #b9cbce; color: #3c626a; cursor: default; }
 button.plain { display: inline; width: auto; min-height: 0; margin: 0; padding: 0.35rem 0; background: none; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 button.plain:hover:enabled { background: var(--barrier); }
 
 #answer { margin-top: 1.6rem; scroll-margin-top: 1rem; }
 #answer:empty { margin: 0; }
-.verdict h2 { max-width: 30ch; }
+.verdict h2 { max-width: 30ch; overflow-wrap: anywhere; }
+.door p, .door h3 { overflow-wrap: anywhere; }
 .verdict p { margin-top: 0.4rem; }
 .waiting { animation: wait 1.6s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: 0.45; } }

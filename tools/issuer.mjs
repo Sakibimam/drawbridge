@@ -26,7 +26,7 @@ export async function readIssuer(chain, asset) {
   const issuer = asset.getIssuer();
   const [found, offers, latest] = await Promise.all([
     accounts(chain, [issuer]), openOffers(chain, asset),
-    chain.patiently(() => chain.rpc.getLatestLedger()),
+    chain.latest(),
   ]);
   const account = found.get(issuer) ?? null;
   const silentSince = account && reach(account).fewestOfAll === Infinity
@@ -194,7 +194,7 @@ async function openAllowances(chain, asset, issuer) {
   }));
   const open = [];
   for (const spender of spenders) {
-    const amount = await chain.patiently(() => chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender)));
+    const amount = await chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender));
     if (amount > 0n) open.push({ spender, amount });
   }
   return { open, since, complete: await isYounger(chain, issuer, startLedger) };
@@ -224,6 +224,7 @@ export async function lock(chain, key, asset, drawbridge, { report = () => {}, h
   const contract = asset.contractId(chain.network.passphrase);
   // Everything that could go wrong is looked at before the first transaction.
   const before = await inspect(chain, key, asset, drawbridge, { handOver, acceptUnknown });
+  if (before.finished) return { before, after: before.finished };
 
   for (const { spender } of before.allowances.open) {
     const { hash } = await chain.send(key, new Contract(contract).call('approve',
@@ -288,6 +289,9 @@ async function inspect(chain, key, asset, drawbridge, { handOver, acceptUnknown 
   ]);
   if (config.token !== contract) throw new Error('That Drawbridge was made for another asset');
   if (!bridges.length) throw new Error('That Drawbridge has no bridge, so nothing could ever be minted');
+  // An earlier run may have got this far and lost its connection.
+  const now = issuerPaths(before, asset.code);
+  if (admin === drawbridge && !leftOpen(now).length) return { ...before, finished: now };
   if (holds || proposals) throw new Error('That Drawbridge was used before. Create a new one');
 
   const mine = before.account?.signers.find((s) => s.key === key.publicKey());
@@ -309,7 +313,7 @@ async function inspect(chain, key, asset, drawbridge, { handOver, acceptUnknown 
   if (!acceptUnknown && !before.allowances.complete) {
     throw new Error('An old spending permission could be missed, because public servers forget them after about 7 days');
   }
-  const rawSigners = (await chain.horizon.loadAccount(address)).signers;
+  const rawSigners = (await chain.patiently(() => chain.horizon.loadAccount(address))).signers;
   if (lockOperations(asset, before.offers, rawSigners).length > 100) {
     throw new Error('Too many offers for one transaction. Cancel some first');
   }

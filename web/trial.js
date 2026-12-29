@@ -5,7 +5,7 @@ import { check, headline } from '../tools/check.mjs';
 import { explain, heldFor } from '../tools/holds.mjs';
 import { cancel, createTrial, held, repair, steal } from '../tools/trial.mjs';
 import demo from '../deployments/testnet.json';
-import { doors, link, make } from './doors.js';
+import { doors, link, make, onPress } from './doors.js';
 import { scene } from './scene.js';
 
 const chain = new Chain('testnet');
@@ -29,21 +29,23 @@ const receipt = (text, hash) => {
 /** Shows one button. If its action fails, the same button tries again. */
 function offer(label, action) {
   button.textContent = label;
-  button.disabled = false;
-  button.onclick = async () => {
-    button.disabled = true;
+  let next;
+  onPress(button, async () => {
     try {
-      await action();
+      next = await action();
     } catch (error) {
       console.error(error);
-      say('Testnet did not answer as expected, and this step is not finished. Try it again.');
-      offer(label, action);
+      say('Testnet did not answer as expected, and this step is not finished. Try it again. It goes on where it stopped.');
     }
-  };
+    // After the press has ended, so that the next step starts with a fresh button.
+    if (next) queueMicrotask(() => offer(...next));
+  });
 }
 
 async function count() {
-  $('#loot').textContent = `${units(await held(chain, world) - before)} MYCOIN`;
+  const loot = `${units(await held(chain, world) - before)} MYCOIN`;
+  $('#loot').textContent = loot;
+  return loot;
 }
 
 /** Each theft and the door that it goes through. */
@@ -56,8 +58,9 @@ const THEFT = {
   allowance: 'the spending permission',
 };
 
-function stamp(name, { printed, hold: id, hash }) {
-  const text = printed ? `Printed ${units(printed)}` : id ? `${units(MILLION)} held` : 'Refused';
+function stamp(name, { printed, hold: id, refused, hash }) {
+  // An order that nobody fills is accepted by the network. It just prints nothing.
+  const text = printed ? `Printed ${units(printed)}` : id ? `${units(MILLION)} held` : refused ? 'Refused' : 'Nobody sells';
   const mark = make('p', `stamp ${printed ? 'bad' : 'good'}`, text);
   const row = list.querySelector(`[data-id="${DOOR[name]}"] div`);
   row?.querySelector('.stamp')?.remove();
@@ -89,28 +92,27 @@ async function begin() {
   say('Checking it, with the same checker as above.');
   await show(await check(chain, world.asset.toString()));
   say('Its main key is locked, as issuers are told to do. It is still easy to print. You are the thief now.');
-  offer('Print it in every way', rob);
+  return ['Print it in every way', rob];
 }
 
 async function rob() {
   const again = Boolean(world.drawbridge);
-  say(again ? 'Sending the same four transactions again.' : 'Sending four transactions, one for each door.');
+  say(again ? 'Trying the same four thefts again.' : 'Trying four thefts, one for each door.');
   move();
   move('waiting', '1,000,000');
-  const { total, results } = await steal(chain, world, (name, result) => stamp(name, result));
-  await count();
+  await steal(chain, world, (name, result) => stamp(name, result));
+  const loot = await count();
   if (!again) {
     move('crossed');
     stage.classList.add('robbed');
-    say(`You printed ${units(total)} MYCOIN from nothing. Now you are the issuer. Close the doors.`);
-    offer('Close the doors', close);
-    return;
+    say(`You printed ${loot} from nothing. Now you are the issuer. Close the doors.`);
+    return ['Close the doors', close];
   }
   move('held');
-  hold = results.bridge.hold;
   const [first] = await heldFor(chain, world.drawbridge, world.thief.publicKey());
-  say(`Nothing was printed. Three doors refused. The bridge's message was accepted, but ${explain(first, { code: 'MYCOIN' }).text}`);
-  offer('Cancel it as a guardian', stop);
+  hold = first.id;
+  say(`Nothing was printed. The stolen key and the permission were refused, and nobody sells any more. The bridge's message was accepted, but ${explain(first, { code: 'MYCOIN' }).text}`);
+  return ['Cancel it as a guardian', stop];
 }
 
 async function close() {
@@ -127,17 +129,19 @@ async function close() {
   await count();
   move();
   say('Closed and checked again. The bridge still works, up to 1,000 a day. Now try the same thefts.');
-  offer('Try the same thefts again', rob);
+  return ['Try the same thefts again', rob];
 }
 
 async function stop() {
   say('One guardian says no.');
-  const { hash } = await cancel(chain, world, hold);
-  receipt('Cancelled by a guardian, and the bridge is paused', hash);
+  if (!world.cancelled) {
+    world.cancelled = (await cancel(chain, world, hold)).hash;
+    receipt('Cancelled by a guardian, and the bridge is paused', world.cancelled);
+  }
   move('back');
   await show(await check(chain, world.asset.toString()));
   say('Cancelled. Those coins never existed, and the same call paused the bridge. Honest transfers that still arrive are held, not lost.');
-  offer('Start again with a new token', begin);
+  return ['Start again with a new token', begin];
 }
 
 export function startTrial() {

@@ -6,23 +6,21 @@ import { Chain, UNIT, arg } from '../tools/chain.mjs';
 import { ask } from '../tools/contracts.mjs';
 import { explain, heldFor } from '../tools/holds.mjs';
 import demo from '../deployments/testnet.json';
-import { link, make } from './doors.js';
+import { link, make, onPress } from './doors.js';
 
 const chain = new Chain('testnet');
 const $ = (query) => document.querySelector(query);
 
 /** Runs `action` when the button is pressed. Problems are told next to it. */
-function onPress(button, say, action) {
-  button.onclick = async () => {
-    button.disabled = true;
+function pressing(button, say, action) {
+  onPress(button, async () => {
     try {
       await action();
     } catch (error) {
       console.error(error);
       say(error.constructor === Error ? `${error.message}.` : 'Testnet did not answer as expected. Try it again.');
     }
-    button.disabled = false;
-  };
+  });
 }
 
 export function startAxelar() {
@@ -33,7 +31,7 @@ export function startAxelar() {
     row.append(link(text, chain.link(hash)));
     receipts.append(row);
   };
-  onPress($('#axelar-act'), say, async () => {
+  pressing($('#axelar-act'), say, async () => {
     receipts.replaceChildren();
     say('Making you a test account.');
     const me = await chain.newAccount();
@@ -42,22 +40,25 @@ export function startAxelar() {
     say('Giving you 1 SAFE to send.');
     const { value, hash } = await chain.call(me, demo.bridge, 'forge', arg.address(demo.safe.contract), arg.address(me.publicKey()), arg.i128(UNIT));
     if (await chain.read(demo.safe.contract, 'balance', arg.address(me.publicKey())) < UNIT) {
-      throw new Error(`Other visitors used up today's test coins, so yours are held as number ${value}. The recorded transfers show how it goes`);
+      throw new Error(`Other visitors used up the test coins for now, so yours are held as number ${value}. The recorded transfers show how it goes`);
     }
     receipt('You received 1 SAFE', hash);
-    const { sequence } = await chain.rpc.getLatestLedger();
+    const { sequence } = await chain.latest();
     const sent = await transfer(chain, me, demo.axelar.tokenId, me.publicKey(), UNIT);
     receipt('You sent it to Axelar, where it was burned', sent.hash);
     const started = Date.now();
-    const clock = setInterval(() => {
-      say(`Axelar's validators are checking your transfer. This usually takes about a minute. ${Math.round((Date.now() - started) / 1000)} s`);
-    }, 1000);
-    const end = await arrival(me, sequence).finally(() => clearInterval(clock));
+    say('Axelar\'s validators are checking your transfer. This usually takes about a minute.');
+    // Outside of the spoken status, or a screen reader would count along.
+    const clock = setInterval(() => { $('#axelar-clock').textContent = `${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
+    const end = await arrival(me, sequence).finally(() => {
+      clearInterval(clock);
+      $('#axelar-clock').textContent = '';
+    });
     if (!end) say('Axelar is slow right now. Your transfer goes on without this page.');
     else {
       receipt(end.name === 'minted' ? 'Axelar minted it through Drawbridge' : 'Drawbridge held it', end.hash);
       say(end.name === 'minted' ? 'It arrived. Axelar minted it through Drawbridge, with Axelar\'s own code unchanged.'
-        : 'Other visitors used up Axelar\'s limit for today, so Drawbridge holds it until there is room.');
+        : 'Other visitors used up Axelar\'s limit for now, so Drawbridge holds it until there is room.');
     }
   });
 }
@@ -97,7 +98,7 @@ export function startStatus() {
       if (state === 'ready') {
         const button = make('button', 'plain', 'Release it');
         button.type = 'button';
-        onPress(button, say, async () => {
+        pressing(button, say, async () => {
           await chain.call(await chain.newAccount(), id, 'release', arg.u32(hold.id));
           await look();
         });
@@ -108,6 +109,6 @@ export function startStatus() {
     place.replaceChildren(list);
   };
   const submit = $('#status button');
-  onPress(submit, say, look);
+  pressing(submit, say, look);
   $('#status').addEventListener('submit', (event) => event.preventDefault());
 }

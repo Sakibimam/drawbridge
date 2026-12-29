@@ -20,7 +20,7 @@
       <input id="asset" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="USDC">
       <button>Check</button>
     </div>
-    <ul id="choices" aria-label="Tokens with that name"></ul>
+    <ul id="choices" aria-label="Tokens with that name" aria-live="polite"></ul>
   </form>
   <p class="examples">Try
     <button class="plain" type="button" data-asset="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>,
@@ -63,6 +63,7 @@
     <p>The hacked bridge above is our own demo contract. This one is not: the SAFE token is connected to Axelar's testnet, whose code we did not change. It sends one coin to Axelar and back to Stellar.</p>
     <button id="axelar-act" type="button">Send 1 SAFE through Axelar</button>
     <p id="axelar-say" role="status"></p>
+    <p id="axelar-clock" aria-hidden="true"></p>
     <ol id="axelar-receipts" aria-label="Your Axelar transactions"></ol>
     <p>We recorded two transfers against a limit of 100 SAFE a day:</p>
     <ul id="recorded"></ul>

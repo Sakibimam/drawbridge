@@ -22,6 +22,7 @@
     "test:check": "node tools/test-check.mjs",
     "traps": "node tools/traps.mjs",
     "test:setup": "node tools/test-setup.mjs",
+    "test:resume": "node tools/test-resume.mjs",
     "test:lock": "node tools/test-lock.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },

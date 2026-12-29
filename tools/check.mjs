@@ -20,7 +20,7 @@ export async function check(chain, text) {
   const id = text.trim();
   if (StrKey.isValidContract(id)) {
     const instance = (await instances(chain, [id])).get(id);
-    if (!instance) throw new Error(`There is no live contract with that address on ${chain.network.name}`);
+    if (!instance) throw new Error('There is no live contract with that address');
     if (!instance.isAsset) {
       const behind = await tokenBehind(chain, id, instance);
       // It may only point at a token. The token has to point back.

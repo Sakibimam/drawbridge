@@ -88,7 +88,7 @@ export async function entriesOf(chain, id, keys) {
 /** Calls a getter. Returns undefined if the contract refuses. */
 export async function ask(chain, id, name, ...args) {
   try {
-    return await chain.patiently(() => chain.read(id, name, ...args));
+    return await chain.read(id, name, ...args);
   } catch (error) {
     if (error.name === 'Refused') return undefined;
     throw error;
@@ -102,7 +102,7 @@ export async function ask(chain, id, name, ...args) {
 export async function whoCan(chain, id, name, args, candidates) {
   const found = await Promise.all(candidates.map(async (candidate) => {
     try {
-      const { result } = await chain.patiently(() => chain.simulate(id, name, ...args(candidate)));
+      const { result } = await chain.simulate(id, name, ...args(candidate));
       const signers = (result.auth ?? []).map(({ credentials: c }) => c.address ?? c.addressV2)
         .filter(Boolean).map(({ address }) => Address.fromScAddress(address).toString());
       return signers[0];

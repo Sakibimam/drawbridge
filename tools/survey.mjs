@@ -41,7 +41,7 @@ async function onAxelar() {
     .filter(([name]) => name === 'stellar').map(([, c]) => c.tokenAddress)).filter(Boolean);
 }
 
-const started = await chain.rpc.getLatestLedger();
+const started = await chain.latest();
 const [rated, axelar] = await Promise.all([bestRated(), onAxelar()]);
 const classic = rated.map((a) => /^([A-Za-z0-9]{1,12})-(G[A-Z2-7]{55})/.exec(a)).filter(Boolean)
   .map(([, code, issuer]) => ({ code, issuer, contract: new Asset(code, issuer).contractId(chain.network.passphrase) }));

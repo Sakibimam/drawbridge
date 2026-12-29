@@ -116,7 +116,7 @@ export class Chain {
   async send(keypair, operations, { source: account = keypair.publicKey() } = {}) {
     if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
     const list = [operations].flat();
-    const source = await this.rpc.getAccount(account);
+    const source = await this.patiently(() => this.rpc.getAccount(account));
     const builder = new TransactionBuilder(source, {
       fee: String(100_000 * list.length),
       networkPassphrase: this.network.passphrase,
@@ -124,7 +124,8 @@ export class Chain {
     list.forEach((operation) => builder.addOperation(operation));
     let tx = builder.setTimeout(90).build();
     if (tx.operations[0].type === 'invokeHostFunction') {
-      const simulated = await this.rpc.simulateTransaction(tx);
+      const draft = tx;
+      const simulated = await this.patiently(() => this.rpc.simulateTransaction(draft));
       if (simulated.error) throw new Refused(simulated.error);
       tx = rpc.assembleTransaction(tx, simulated).build();
     }
@@ -143,17 +144,30 @@ export class Chain {
 
   async finish(tx) {
     if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
-    let sent = await this.rpc.sendTransaction(tx);
+    // Sending the same signed transaction twice is safe: it can only count once.
+    const send = () => this.patiently(() => this.rpc.sendTransaction(tx));
+    let sent = await send();
     for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
       await pause(2000);
-      sent = await this.rpc.sendTransaction(tx);
+      sent = await send();
     }
     if (sent.status === 'ERROR') {
       throw new Refused(`Refused by the network: ${sent.errorResult?.result?.type ?? 'unknown reason'}`);
     }
-    const done = await this.rpc.pollTransaction(sent.hash, { attempts: 40 });
-    if (done.status !== 'SUCCESS') throw new Refused(`${done.status}: ${this.link(sent.hash)}`);
+    // Transactions expire after 90 seconds, so by then the answer is final.
+    let done;
+    for (let i = 0; i < 100; i++) {
+      done = await this.patiently(() => this.rpc.getTransaction(sent.hash));
+      if (done.status !== 'NOT_FOUND') break;
+      await pause(1000);
+    }
+    if (done.status === 'FAILED') throw new Refused(`Failed: ${this.link(sent.hash)}`);
+    if (done.status !== 'SUCCESS') throw new Error(`The network did not say what happened to ${this.link(sent.hash)}`);
     return { ...done, txHash: sent.hash };
+  }
+
+  latest() {
+    return this.patiently(() => this.rpc.getLatestLedger());
   }
 
   call(keypair, contract, name, ...args) {
@@ -175,7 +189,7 @@ export class Chain {
       .addOperation(new Contract(contract).call(name, ...args))
       .setTimeout(30)
       .build();
-    const simulated = await this.rpc.simulateTransaction(tx);
+    const simulated = await this.patiently(() => this.rpc.simulateTransaction(tx));
     if (simulated.error) throw new Refused(simulated.error);
     return simulated;
   }

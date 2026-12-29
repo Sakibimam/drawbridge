@@ -11,11 +11,12 @@ const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => 
 
 /** Only tokens that a known bridge mints today. Alphabetical, not ranked. */
 const bridged = [...s.bridged].sort((a, b) => a.code.localeCompare(b.code)).map((r) => {
-  const bridge = r.paths.filter((p) => /bridge/.test(p.name))
-    .map((p) => `${p.name.replace(/^An? /, '')}: ${p.most ? `${units(p.most.amount, r.decimals)} per ${p.most.seconds >= 86_400 ? 'day' : `${Math.round(p.most.seconds / 3600)} h`}${p.share ? `, ${p.share.replace(/ per .*/, '')}` : ''}` : STATES[p.state].toLowerCase()}`).join('; ');
+  const bridge = r.paths.filter((p) => p.id === 'minter' && /bridge/.test(p.name))
+    .map((p) => `${p.name.replace(/^An? /, '')}: ${p.most ? `${units(p.most.amount, r.decimals)} per ${p.most.seconds >= 86_400 ? 'day' : `${Math.round(p.most.seconds / 3600)} h`}${p.share ? `, ${p.share.replace(/ (per|at once).*/, '')}` : ''}` : STATES[p.state].toLowerCase()}`).join('; ');
   const keys = r.paths.find((p) => p.id === 'issuer-keys');
+  const rules = r.paths.find((p) => p.id === 'bridge-rules')?.text.replace(/.* can be changed by /, '').replace(/\.$/, '') ?? 'not read';
   const name = !r.asset.includes(':') ? `${r.code} (contract ${r.asset.slice(0, 4)}…${r.asset.slice(-4)})` : r.code;
-  return [name, r.supply ? units(r.supply, r.decimals) : 'not reported', bridge, keys ? keys.text.replace(/ can print any amount.*/, '') : !r.asset.includes(':') ? 'no classic issuer' : 'locked'];
+  return [name, r.supply ? units(r.supply, r.decimals) : 'not reported', bridge, rules, keys ? keys.text.replace(/ can print any amount.*/, '') : !r.asset.includes(':') ? 'no classic issuer' : 'locked'];
 });
 
 writeFileSync(file('docs/mainnet-survey.md'), `# Who can print the best rated tokens on Stellar
@@ -66,9 +67,10 @@ contract can print.
 Every token in this survey for which we recognised a LayerZero or Axelar bridge
 that may mint.
 
-${table(['Token', 'Exists on Stellar', 'Limit of the bridge on Stellar', 'Issuer keys'], bridged)}
+${table(['Token', 'Exists on Stellar', 'Limit of the bridge on Stellar', 'Who can change the bridge\'s rules', 'Issuer keys'], bridged)}
 
-"No limit" means that no limit is set in the bridge contract **on Stellar**. The
+A limit fills up again all the time, so up to twice as much can pass within one
+period. "No limit" means that no limit is set in the bridge contract **on Stellar**. The
 other chains, the bridge's validators and the project itself can have more
 safeguards. We cannot see those from here.
 
