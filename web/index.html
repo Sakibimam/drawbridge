@@ -83,6 +83,8 @@
     <ul>
       <li>A hacked bridge can still print up to its limit. Drawbridge caps the loss, it does not remove it.</li>
       <li>The owner of a Drawbridge runs the token: it can freeze holders and take tokens back, if the issuer allowed that before the lock. If its key is lost or stolen, nobody can replace it. Use an account with several keys.</li>
+      <li>A mint over the limit is only held for an account. For a contract, also a contract wallet, it is refused, and the bridge can send it again later.</li>
+      <li>Most of the guardian keys together can block every change. With two or three guardians, that is two keys.</li>
       <li>LayerZero is untested live. Only our unit tests make its call.</li>
       <li>Public servers forget events after about 7 days, so an old spending permission can stay unseen. The checker says so.</li>
       <li>The contract has had no outside audit. It runs on testnet only.</li>

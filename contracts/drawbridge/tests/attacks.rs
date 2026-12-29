@@ -579,3 +579,59 @@ fn an_account_has_to_accept_the_asset() {
     assert!(w.gate.try_apply(&id).is_err());
     assert!(w.gate.in_control());
 }
+
+// ---- Second round -----------------------------------------------------------
+
+#[test]
+fn an_objection_does_not_revive_an_expired_proposal() {
+    let w = World::new();
+    let bad = vec![&w.env, w.guardian.clone(), Address::generate(&w.env)];
+    let id = w.gate.propose(&Change::Guardians(bad));
+    let end = w.gate.proposal(&id).unwrap().expires_at;
+    w.wait(end - w.env.ledger().timestamp() + 1);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Expired)));
+    w.gate.object(&w.guardian, &id);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Expired)));
+}
+
+#[test]
+fn a_new_owner_starts_without_old_proposals() {
+    let w = World::new();
+    let raise = w.gate.set_limit(&w.axelar.address, &FORGED).unwrap();
+    let new = Address::generate(&w.env);
+    let owner = w.gate.propose(&Change::Owner(new));
+    w.wait(WAIT);
+    w.gate.apply(&owner);
+    assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Stopped)));
+}
+
+/// An approval must not ripen while the asset is somewhere else.
+#[test]
+fn a_hand_over_voids_approvals() {
+    let w = World::new();
+    w.axelar(FORGED);
+    w.gate.approve(&1);
+    let away = w.gate.propose(&Change::HandOver(w.holder.clone()));
+    w.wait(WAIT);
+    w.gate.apply(&away);
+    let admin = soroban_sdk::token::StellarAssetClient::new(&w.env, &w.token.address);
+    admin.set_admin(&w.gate.address);
+    assert_eq!(w.gate.outlook(&1), Some(Outlook::NeedsOwner));
+    assert_eq!(w.gate.try_release(&1), Err(Ok(Error::OverLimit)));
+}
+
+/// Axelar tells a receiving contract that its units are there right after the
+/// mint. If they were only held, a vault would pay out what others put in.
+#[test]
+fn a_contract_never_hears_of_units_that_are_only_held() {
+    let w = World::new();
+    let vault = w.token.address.clone();
+    let bridge = &w.axelar.address;
+    assert_eq!(
+        w.gate.try_mint_from(bridge, &vault, &FORGED),
+        Err(Ok(Error::OverLimit))
+    );
+    assert_eq!(w.gate.held_count(), 0);
+    w.gate.mint_from(bridge, &vault, &LIMIT);
+    assert_eq!(w.token.balance(&vault), LIMIT);
+}

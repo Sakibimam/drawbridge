@@ -284,7 +284,7 @@ impl Drawbridge {
         if now < proposal.ready_at + delay {
             return Err(Error::TooEarly);
         }
-        if now > proposal.expires_at + delay {
+        if now > proposal.expires_at {
             return Err(Error::Expired);
         }
         match proposal.change {
@@ -298,6 +298,8 @@ impl Drawbridge {
                 require_free(&env, &config, &address)?;
                 address.require_auth();
                 config.owner = address;
+                // Nothing that the owner before asked for goes on.
+                void(&env, count(&env, &Key::Proposals));
                 env.storage().instance().set(&Key::Config, &config);
             }
             Change::Guardians(guardians) => {
@@ -309,11 +311,15 @@ impl Drawbridge {
             Change::HandOver(address) => {
                 // An account has to sign, so a wrong address cannot take it. Most
                 // contracts could not, so for them this is up to the owner.
-                if !matches!(
-                    address.executable(),
-                    Some(Executable::Wasm(_) | Executable::StellarAsset)
-                ) {
+                if !is_contract(&address) {
                     address.require_auth();
+                }
+                // If the asset ever comes back, approvals start anew.
+                for bridge in bridges(&env) {
+                    if let Some(mut lane) = lane(&env, &bridge) {
+                        lane.pauses += 1;
+                        write(&env, &Key::Lane(bridge), &lane);
+                    }
                 }
                 void(&env, count(&env, &Key::Proposals));
                 asset(&env, &config).set_admin(&address);
@@ -370,7 +376,8 @@ impl Drawbridge {
         in_control(&env, &config(&env))
     }
 
-    /// Every bridge that can mint, and paused ones until their place is needed.
+    /// Every bridge that can mint new units, and paused ones until their place is
+    /// needed. A mint that was held and approved before can outlive that.
     pub fn bridges(env: Env) -> Vec<Address> {
         bridges(&env)
     }
@@ -423,7 +430,6 @@ impl Drawbridge {
         }
         let delay = delay(&env, &config, id, &proposal.change);
         proposal.ready_at += delay;
-        proposal.expires_at += delay;
         Some(proposal)
     }
 
@@ -466,6 +472,11 @@ fn bridge_mint(env: &Env, bridge: Address, to: Address, amount: i128) -> Result<
     // A held one must not be accepted either.
     if !in_control(env, &config) {
         return Err(Error::NotInControl);
+    }
+    // A bridge may tell a contract that its units are there right after this call,
+    // and the contract would believe it. The bridge can try again when there is room.
+    if is_contract(&to) {
+        return Err(Error::OverLimit);
     }
     let id = next(env, &Key::Holds);
     let ready_at = now + config.wait;
@@ -597,10 +608,16 @@ fn propose(env: &Env, config: &Config, change: Change) -> Result<u32, Error> {
     };
     let id = next(env, &Key::Proposals);
     let ready_at = env.ledger().timestamp() + config.wait;
+    // A dispute moves the start and never the end, or it could bring back a
+    // proposal that had expired.
+    let dispute = match &change {
+        Change::Guardians(_) => (DISPUTED - 1) * config.wait,
+        _ => 0,
+    };
     let proposal = Proposal {
         change: change.clone(),
         ready_at,
-        expires_at: ready_at + GRACE,
+        expires_at: ready_at + dispute + GRACE,
         changes,
     };
     write(env, &Key::Proposal(id), &proposal);
@@ -649,6 +666,13 @@ fn appoint(env: &Env, config: &mut Config, guardians: Vec<Address>) -> Result<()
     }
     env.storage().instance().set(&Key::Config, config);
     Ok(())
+}
+
+fn is_contract(address: &Address) -> bool {
+    matches!(
+        address.executable(),
+        Some(Executable::Wasm(_) | Executable::StellarAsset)
+    )
 }
 
 /// How many guardians are against a proposal.

@@ -1,7 +1,7 @@
 {
   "method": "tools/survey.mjs, read only",
   "day": "2026-12-29",
-  "ledger": 66244451,
+  "ledger": 66249613,
   "assets": {
     "rated": 1000,
     "classic": 994,
@@ -9,18 +9,18 @@
   },
   "classicIssuer": {
     "several keys": 52,
-    "one key": 490,
-    "locked": 445,
+    "one key": 491,
+    "locked": 444,
     "deleted": 7
   },
   "tokenContract": {
-    "admin is the issuer": 198,
+    "admin is the issuer": 197,
     "admin is a contract": 16,
-    "not live": 779,
+    "not live": 780,
     "admin is another account": 1
   },
   "lockedIssuers": {
-    "checked": 442,
+    "checked": 444,
     "openOffer": 2,
     "allowance": 0,
     "allowanceNotVisible": 6,
@@ -28,7 +28,7 @@
     "secretOrMessage": 0,
     "otherAccountIsAdmin": 0,
     "contractIsAdmin": 3,
-    "everythingClosed": 432
+    "everythingClosed": 434
   },
   "bridged": [
     {
@@ -40,32 +40,13 @@
           "id": "minter",
           "name": "An Axelar bridge",
           "state": "open",
-          "text": "A message from another chain creates units. No limit is set on Stellar."
+          "text": "A message from another chain prints new USDC. No limit is set on Stellar."
         },
         {
-          "id": "new-minter",
-          "name": "Adding another minter",
-          "state": "unknown",
-          "text": "Axelar's token service chooses the minters."
-        },
-        {
-          "id": "replaced-code",
-          "name": "New code for that contract",
-          "state": "unknown",
-          "text": "The code can be replaced, and new code can print anything. That takes the contract CBDB…D6C6."
-        }
-      ]
-    },
-    {
-      "asset": "CCIWRR5WHLXKN22B26ZXQXS255GQZ5CK347WOHPFGCGSV2I3UXDRIBZG",
-      "code": "DT0",
-      "decimals": 18,
-      "paths": [
-        {
-          "id": "minter",
-          "name": "An Axelar bridge",
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
           "state": "open",
-          "text": "A message from another chain creates units. No limit is set on Stellar."
+          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
         },
         {
           "id": "new-minter",
@@ -88,6 +69,12 @@
       "decimals": 8,
       "paths": [
         {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
+        },
+        {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
@@ -103,7 +90,7 @@
           "id": "minter",
           "name": "An Axelar bridge",
           "state": "capped",
-          "text": "A message from another chain creates units. Axelar stops at 15 per 6 hours. A mint above that fails and has to be sent again.",
+          "text": "A message from another chain prints new xSolvBTC. Axelar stops at 15 per 6 hours. Coins that leave make more room. A mint above that fails and has to be sent again.",
           "most": {
             "amount": "1500000000",
             "seconds": 21600
@@ -125,6 +112,12 @@
       "decimals": 8,
       "paths": [
         {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
+        },
+        {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
@@ -140,7 +133,7 @@
           "id": "minter",
           "name": "An Axelar bridge",
           "state": "capped",
-          "text": "A message from another chain creates units. Axelar stops at 15 per 6 hours. A mint above that fails and has to be sent again.",
+          "text": "A message from another chain prints new SolvBTC. Axelar stops at 15 per 6 hours. Coins that leave make more room. A mint above that fails and has to be sent again.",
           "most": {
             "amount": "1500000000",
             "seconds": 21600
@@ -156,74 +149,40 @@
       ]
     },
     {
-      "asset": "PYUSD:GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5",
-      "code": "PYUSD",
-      "supply": "1155060698087097",
-      "decimals": 7,
+      "asset": "CCIWRR5WHLXKN22B26ZXQXS255GQZ5CK347WOHPFGCGSV2I3UXDRIBZG",
+      "code": "DT0",
+      "decimals": 18,
       "paths": [
         {
-          "id": "issuer-keys",
-          "name": "The issuer's own keys",
+          "id": "minter",
+          "name": "An Axelar bridge",
           "state": "open",
-          "text": "One key can print any amount. No contract is asked."
+          "text": "A message from another chain prints new DT0. No limit is set on Stellar."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit and the code of Axelar's token service can be changed by GDTN…KJE6, signed by 2 of 3 keys together, or by one other."
         },
         {
           "id": "new-minter",
           "name": "Adding another minter",
-          "state": "open",
-          "text": "New minters are chosen by GBBT…2LGW, signed by one key."
+          "state": "unknown",
+          "text": "Axelar's token service chooses the minters."
         },
         {
           "id": "replaced-code",
           "name": "New code for that contract",
-          "state": "open",
-          "text": "The code can be replaced, and new code can print anything. That takes GBBT…2LGW, signed by one key."
-        },
-        {
-          "id": "minter",
-          "name": "An account that may print",
-          "state": "capped",
-          "text": "GAR3…JJ4Z, signed by one key, can print. Its quota at the token is 500,000,000 per hour. Only to one approved address.",
-          "most": {
-            "amount": "5000000000000000",
-            "seconds": "3600"
-          },
-          "share": "4.3 times everything that exists per hour"
-        },
-        {
-          "id": "minter",
-          "name": "An account that may print",
-          "state": "capped",
-          "text": "GC43…DEWZ, signed by one key, can print. Its quota at the token is 1,000,000,000 per hour. Only to one approved address.",
-          "most": {
-            "amount": "10000000000000000",
-            "seconds": "3600"
-          },
-          "share": "8.7 times everything that exists per hour"
-        },
-        {
-          "id": "minter",
-          "name": "A LayerZero bridge",
-          "state": "capped",
-          "text": "A message from 2 other chains creates units. The bridge stops at 200,000,000 per day. A mint above that fails and has to be sent again. Its quota at the token is 200,000,000 per day.",
-          "most": {
-            "amount": "2000000000000000",
-            "seconds": "86400"
-          },
-          "share": "1.7 times everything that exists per day"
-        },
-        {
-          "id": "allowance",
-          "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
+          "text": "The code can be replaced, and new code can print anything. That takes the contract CBDB…D6C6."
         }
       ]
     },
     {
       "asset": "CETES:GCRYUGD5NVARGXT56XEZI5CIFCQETYHAPQQTHO2O3IQZTHDH4LATMYWC",
       "code": "CETES",
-      "supply": "350234416851592",
+      "supply": "350085336277094",
       "decimals": 7,
       "paths": [
         {
@@ -236,13 +195,25 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "open",
-          "text": "A message from 5 other chains creates units. No limit is set on Stellar."
+          "text": "A message from 5 other chains prints new CETES. No limit is set on Stellar."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit, its code and the chains that it believes can be changed by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
           "text": "New minters are chosen by GADM…PROD, signed by 3 of 5 keys together."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "open",
+          "text": "A new admin can print anything. It is chosen by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "replaced-code",
@@ -254,7 +225,7 @@
           "id": "allowance",
           "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
         }
       ]
     },
@@ -274,13 +245,25 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "open",
-          "text": "A message from 5 other chains creates units. No limit is set on Stellar."
+          "text": "A message from 5 other chains prints new USTRY. No limit is set on Stellar."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit, its code and the chains that it believes can be changed by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
           "text": "New minters are chosen by GADM…PROD, signed by 3 of 5 keys together."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "open",
+          "text": "A new admin can print anything. It is chosen by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "replaced-code",
@@ -292,14 +275,14 @@
           "id": "allowance",
           "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
         }
       ]
     },
     {
-      "asset": "USDY:GAJMPX5NBOG6TQFPQGRABJEEB2YE7RFRLUKJDZAZGAD5GFX4J7TADAZ6",
-      "code": "USDY",
-      "supply": "4701388863890263",
+      "asset": "PYUSD:GDQE7IXJ4HUHV6RQHIUPRJSEZE4DRS5WY577O2FY6YQ5LVWZ7JZTU2V5",
+      "code": "PYUSD",
+      "supply": "1155060698087097",
       "decimals": 7,
       "paths": [
         {
@@ -309,33 +292,170 @@
           "text": "One key can print any amount. No contract is asked."
         },
         {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit, its code and the chains that it believes can be changed by GBBT…2LGW, signed by one key."
+        },
+        {
+          "id": "new-minter",
+          "name": "Adding another minter",
+          "state": "open",
+          "text": "New minters and higher quotas are up to GBBT…2LGW, signed by one key."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "open",
+          "text": "A new admin can print anything. It is chosen by GBBT…2LGW, signed by one key."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for that contract",
+          "state": "open",
+          "text": "The code can be replaced, and new code can print anything. That takes GBBT…2LGW, signed by one key."
+        },
+        {
+          "id": "minter",
+          "name": "An account that may print",
+          "state": "capped",
+          "text": "GAR3…JJ4Z, signed by one key, can print. Its quota at the token is 500,000,000 at once, and it refills within one hour. Only to one approved address.",
+          "most": {
+            "amount": "5000000000000000",
+            "refills": true,
+            "seconds": "3600"
+          },
+          "share": "4.3 times everything that exists at once"
+        },
+        {
+          "id": "minter",
+          "name": "An account that may print",
+          "state": "capped",
+          "text": "GC43…DEWZ, signed by one key, can print. Its quota at the token is 1,000,000,000 at once, and it refills within one hour. Only to one approved address.",
+          "most": {
+            "amount": "10000000000000000",
+            "refills": true,
+            "seconds": "3600"
+          },
+          "share": "8.7 times everything that exists at once"
+        },
+        {
+          "id": "minter",
+          "name": "A LayerZero bridge",
+          "state": "capped",
+          "text": "A message from 2 other chains prints new PYUSD. The bridge stops at 200,000,000 at once, and that refills within one day. A mint above that fails and has to be sent again. Its quota at the token is 200,000,000 at once, and it refills within one day.",
+          "most": {
+            "amount": "2000000000000000",
+            "seconds": "86400",
+            "refills": true
+          },
+          "share": "1.7 times everything that exists at once"
+        },
+        {
+          "id": "allowance",
+          "name": "A spending permission from the issuer",
+          "state": "unknown",
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
+        }
+      ]
+    },
+    {
+      "asset": "USDY:GAJMPX5NBOG6TQFPQGRABJEEB2YE7RFRLUKJDZAZGAD5GFX4J7TADAZ6",
+      "code": "USDY",
+      "supply": "4701388799722327",
+      "decimals": 7,
+      "paths": [
+        {
+          "id": "issuer-keys",
+          "name": "The issuer's own keys",
+          "state": "open",
+          "text": "One key can print any amount. No contract is asked."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit, its code and the chains that it believes can be changed by GDJG…CSE3, signed by one key."
+        },
+        {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
           "text": "New minters are chosen by GDJG…CSE3, signed by one key."
         },
         {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "open",
+          "text": "A new admin can print anything. It is chosen by GDJG…CSE3, signed by one key."
+        },
+        {
           "id": "replaced-code",
           "name": "New code for that contract",
           "state": "open",
-          "text": "The code can be replaced, and new code can print anything. Nobody has that right today. The right is given out by GDJG…CSE3, signed by one key."
+          "text": "The code can be replaced, and new code can print anything. That takes GDJG…CSE3, signed by one key."
         },
         {
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "capped",
-          "text": "A message from one other chain creates units. The bridge stops at 500,000 per day. A mint above that fails and has to be sent again.",
+          "text": "A message from one other chain prints new USDY. The bridge stops at 500,000 at once, and that refills within one day. Coins that leave make more room. A mint above that fails and has to be sent again.",
           "most": {
             "amount": "5000000000000",
-            "seconds": "86400"
+            "seconds": "86400",
+            "refills": true
           },
-          "share": "0.1% of everything that exists per day"
+          "share": "0.1% of everything that exists at once"
         },
         {
           "id": "allowance",
           "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
+        }
+      ]
+    },
+    {
+      "asset": "USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
+      "code": "USDT0",
+      "supply": "182795394119210",
+      "decimals": 7,
+      "paths": [
+        {
+          "id": "minter",
+          "name": "A LayerZero bridge",
+          "state": "open",
+          "text": "A message from 22 other chains prints new USDT0. No limit is set on Stellar."
+        },
+        {
+          "id": "allowance",
+          "name": "A spending permission from the issuer",
+          "state": "unknown",
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "unknown",
+          "text": "Its limit, its code and the chains that it believes can be changed by the contract CBCZ…QKR6."
+        },
+        {
+          "id": "new-minter",
+          "name": "Adding another minter",
+          "state": "unknown",
+          "text": "New minters are chosen by the contract CBCZ…QKR6."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "unknown",
+          "text": "A new admin can print anything. It is chosen by the contract CBCZ…QKR6."
+        },
+        {
+          "id": "replaced-code",
+          "name": "New code for that contract",
+          "state": "unknown",
+          "text": "The code can be replaced, and new code can print anything. That takes the contract CBCZ…QKR6."
         }
       ]
     },
@@ -355,13 +475,25 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "open",
-          "text": "A message from 5 other chains creates units. No limit is set on Stellar."
+          "text": "A message from 5 other chains prints new TESOURO. No limit is set on Stellar."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "open",
+          "text": "Its limit, its code and the chains that it believes can be changed by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "open",
           "text": "New minters are chosen by GADM…PROD, signed by 3 of 5 keys together."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "open",
+          "text": "A new admin can print anything. It is chosen by GADM…PROD, signed by 3 of 5 keys together."
         },
         {
           "id": "replaced-code",
@@ -373,39 +505,7 @@
           "id": "allowance",
           "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
-        }
-      ]
-    },
-    {
-      "asset": "USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q",
-      "code": "USDT0",
-      "supply": "182414118684280",
-      "decimals": 7,
-      "paths": [
-        {
-          "id": "minter",
-          "name": "A LayerZero bridge",
-          "state": "open",
-          "text": "A message from 21 other chains creates units. No limit is set on Stellar."
-        },
-        {
-          "id": "allowance",
-          "name": "A spending permission from the issuer",
-          "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
-        },
-        {
-          "id": "new-minter",
-          "name": "Adding another minter",
-          "state": "unknown",
-          "text": "New minters are chosen by the contract CBCZ…QKR6."
-        },
-        {
-          "id": "replaced-code",
-          "name": "New code for that contract",
-          "state": "unknown",
-          "text": "The code can be replaced, and new code can print anything. Nobody has that right today. The right is given out by the contract CBCZ…QKR6."
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
         }
       ]
     },
@@ -425,24 +525,37 @@
           "id": "minter",
           "name": "A LayerZero bridge",
           "state": "capped",
-          "text": "A message from one other chain creates units. The bridge stops at 10,000,000 per hour. A mint above that fails and has to be sent again.",
+          "text": "A message from one other chain prints new USDE. The bridge stops at 10,000,000 at once, and that refills within one hour. Coins that leave make more room. A mint above that fails and has to be sent again.",
           "most": {
             "amount": "100000000000000",
-            "seconds": "3600"
+            "seconds": "3600",
+            "refills": true
           },
-          "share": "25 times everything that exists per hour"
+          "share": "25 times everything that exists at once"
         },
         {
           "id": "allowance",
           "name": "A spending permission from the issuer",
           "state": "unknown",
-          "text": "None was given since 2026-12-21. Public servers forget older ones, and one can live for half a year."
+          "text": "None is visible. We see those given since 22 Dec 2026. Public servers forget the rest, and one can live for half a year."
+        },
+        {
+          "id": "bridge-rules",
+          "name": "Changing the rules of the bridge",
+          "state": "unknown",
+          "text": "Its limit and the chains that it believes can be changed by the contract CCMQ…OQR6."
         },
         {
           "id": "new-minter",
           "name": "Adding another minter",
           "state": "unknown",
           "text": "New minters are chosen by the contract CCMQ…OQR6."
+        },
+        {
+          "id": "hand-over",
+          "name": "Handing the token to a new admin",
+          "state": "unknown",
+          "text": "A new admin can print anything. It is chosen by the contract CCMQ…OQR6."
         }
       ]
     }
@@ -453,7 +566,9 @@
       "paths": [
         "minter: open",
         "allowance: unknown",
+        "bridge-rules: unknown",
         "new-minter: unknown",
+        "hand-over: unknown",
         "replaced-code: unknown"
       ]
     },
@@ -472,8 +587,8 @@
     {
       "asset": "XLD:GBE6IZPK5MPLVPMD3NZ2YW5BY4GBB5IDYDXTIERGA3A5S2XANCUCTXLD",
       "paths": [
-        "replaced-code: open",
-        "admin: unknown"
+        "admin: unknown",
+        "replaced-code: unknown"
       ]
     },
     {
@@ -491,18 +606,6 @@
     {
       "asset": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
       "reason": "Lumens have no issuer. Nobody can print them"
-    },
-    {
-      "asset": "ANIO:GCJFH6HI5UPQVTUUOAS7JPOEPCQZCNGM63GWMBL6ULGUL4XUXRIXXIEQ",
-      "reason": "Request failed with status code 429"
-    },
-    {
-      "asset": "AUYU:GCJFH6HI5UPQVTUUOAS7JPOEPCQZCNGM63GWMBL6ULGUL4XUXRIXXIEQ",
-      "reason": "Request failed with status code 429"
-    },
-    {
-      "asset": "AliciaBold:GBRXY72KAYIZIHU5PT3TFD4N5E2IQKIWN62RVB4BF6H4ZBA3PX2HCCYO",
-      "reason": "Request failed with status code 429"
     }
   ]
 }
