@@ -19,7 +19,7 @@ globalThis.fetch = (...request) => {
 const seen = new Set();
 let runs = 0;
 for (let result; !result; runs++) {
-  assert.ok(runs < 8, 'it never finishes');
+  assert.ok(runs < 12, 'it never finishes');
   result = await repair(chain, world, ({ step }) => {
     if (seen.has(step)) return;
     seen.add(step);

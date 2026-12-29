@@ -5,8 +5,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { Asset, Operation } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import * as axelar from './axelar.mjs';
-import { deployAsset, drawbridgeArgs, hashOf, upload } from './deployment.mjs';
+import { deployAsset, hashOf, upload } from './deployment.mjs';
 import { lock } from './lock.mjs';
+import { create } from './setup.mjs';
 
 // The link needs a token on another chain. This one was made by somebody else for
 // testing and is public. We only name it: nothing is sent to it.
@@ -28,16 +29,16 @@ const safe = new Asset('SAFE', issuer.publicKey());
 const [contract] = await Promise.all([
   deployAsset(chain, issuer, safe),
   chain.send(holder, Operation.changeTrust({ asset: safe })),
-  (async () => { for (const name of ['drawbridge', 'demo_bridge']) await upload(chain, owner, name); })(),
+  upload(chain, owner, 'demo_bridge'),
 ]);
 out.safe = { asset: safe.toString(), contract };
 const bridge = await chain.deploy(owner, hashOf('demo_bridge'));
-const drawbridge = await chain.deploy(owner, hashOf('drawbridge'), drawbridgeArgs({
+const drawbridge = await create(chain, owner, {
   token: contract,
   owner: owner.publicKey(),
   guardians: guardians.map((g) => g.publicKey()),
   bridges: [{ bridge, limit: 1_000n * UNIT }],
-}));
+});
 Object.assign(out, { drawbridge, bridge });
 await chain.send(issuer, Operation.payment({ destination: holder.publicKey(), asset: safe, amount: '500' }));
 say('contracts are there');

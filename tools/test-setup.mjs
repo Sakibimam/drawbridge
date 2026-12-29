@@ -1,15 +1,15 @@
-// npm run test:setup     Runs on testnet, about a minute. The setups in `cases`
+// npm run test:setup [-- words]     Runs on testnet, some minutes. With words, only
+// the setups whose name has them. The setups in `cases`
 // have to be refused before the issuer is locked, because most of them once ended
 // with nobody, or the wrong person, in charge. Those in `good` have to work.
 import assert from 'node:assert/strict';
-import { Asset, Keypair, Operation } from '@stellar/stellar-sdk';
+import { Asset, Contract, Keypair, Operation } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
-import { deployAsset, upload } from './deployment.mjs';
-import { CODE, drawbridgeArgs, setup } from './setup.mjs';
+import { deployAsset, hashOf, upload } from './deployment.mjs';
+import { create, drawbridgeArgs, setup } from './setup.mjs';
 
 const chain = new Chain('testnet');
 const [payer, stranger, one, two] = await Promise.all([1, 2, 3, 4].map(() => chain.newAccount()));
-await upload(chain, payer, 'drawbridge');
 const bridge = await chain.deploy(payer, await upload(chain, payer, 'demo_bridge'));
 
 async function world() {
@@ -41,6 +41,28 @@ const cases = {
     await chain.send(stranger, Operation.changeTrust({ asset: other }));
     return [good, /also made OTHER/];
   },
+  'another asset that is only on sale': async ({ issuer, good }) => {
+    await chain.send(issuer, Operation.manageSellOffer({
+      selling: new Asset('OTHER', issuer.publicKey()), buying: Asset.native(), amount: '5', price: '1',
+    }));
+    return [good, /also made OTHER/];
+  },
+  'a key that is too weak for the low threshold': async ({ issuer, good }) => {
+    await chain.send(issuer, Operation.setOptions({ lowThreshold: 5 }));
+    return [good, /Locking needs keys with a weight of 5/];
+  },
+  'one key for the owner and a guardian': async ({ good }) => {
+    const same = await chain.newAccount();
+    await chain.send(same, Operation.setOptions({ signer: { ed25519PublicKey: one.publicKey(), weight: 1 } }));
+    return [{ ...good, owner: same.publicKey() }, /The same key can sign for/];
+  },
+  'an owner contract that is no wallet': async ({ good }) => [
+    { ...good, owner: await chain.deploy(await chain.newAccount(), hashOf('demo_bridge')) }, /no contract wallet/],
+  'real code that the foundry did not create': async ({ good }) => {
+    const token = good.asset.contractId(chain.network.passphrase);
+    const drawbridge = await chain.deploy(await chain.newAccount(), hashOf('drawbridge'), drawbridgeArgs({ ...good, token }));
+    return [{ ...good, drawbridge }, /not created by the foundry/];
+  },
   'an owner contract that does not exist': async ({ good }) => [
     { ...good, owner: new Asset('NEVER', payer.publicKey()).contractId(chain.network.passphrase) }, /not a live contract/],
   'a guardian that does not exist': async ({ good }) => [
@@ -56,7 +78,7 @@ const cases = {
   'a Drawbridge that somebody else runs': async ({ good }) => {
     const token = good.asset.contractId(chain.network.passphrase);
     const thief = await chain.newAccount();
-    const drawbridge = await chain.deploy(thief, CODE, drawbridgeArgs({ ...good, token, owner: thief.publicKey() }));
+    const drawbridge = await create(chain, thief, { ...good, token, owner: thief.publicKey() });
     return [{ ...good, drawbridge }, /The owner of that Drawbridge is/];
   },
 };
@@ -76,6 +98,34 @@ const good = {
     }));
     return { ...settings, acceptOthers: true };
   },
+  // A program with the issuer's own key goes on selling until nobody lets it.
+  'a program that keeps selling': async ({ issuer, asset, good: settings }) => {
+    const [bot, account] = await Promise.all([chain.newAccount(), chain.newAccount()]);
+    const sell = () => chain.send([bot, issuer], Operation.manageSellOffer({
+      source: issuer.publicKey(), selling: asset, buying: Asset.native(), amount: '5', price: '1',
+    }), { source: bot.publicKey() });
+    await sell();
+    (async () => { for (;;) await sell(); })().catch(() => {});
+    return { ...settings, payer: account };
+  },
+  // Right after the setup looked, somebody adds a key, a sale and a permission.
+  'changes between the look and the lock': async ({ issuer, asset, good: settings }) => {
+    const slow = Object.create(chain);
+    slow.call = async (key, contract, name, ...rest) => {
+      const answer = await chain.call(key, contract, name, ...rest);
+      if (name === 'make') {
+        const { sequence } = await chain.latest();
+        await chain.send(issuer, [
+          Operation.setOptions({ signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 } }),
+          Operation.manageSellOffer({ selling: new Asset('OTHER', issuer.publicKey()), buying: Asset.native(), amount: '5', price: '1' }),
+        ]);
+        await chain.send(issuer, new Contract(asset.contractId(chain.network.passphrase)).call('approve',
+          arg.address(issuer.publicKey()), arg.address(two.publicKey()), arg.i128(5n * UNIT), arg.u32(sequence + 5000)));
+      }
+      return answer;
+    };
+    return { ...settings, acceptOthers: true, chain: slow };
+  },
   'a forged mint while the setup was broken off': async ({ asset, good: settings }) => {
     let drawbridge;
     await setup(chain, { ...settings, report: (news) => { drawbridge ??= news.drawbridge; if (/only admin/.test(news.step)) throw new Error('stop'); } }).catch(() => {});
@@ -84,16 +134,19 @@ const good = {
     return { ...settings, drawbridge };
   },
 };
-const works = Object.entries(good).map(async ([name, prepare]) => {
+const only = process.argv.slice(2).join(' ');
+const chosen = (all) => Object.entries(all).filter(([name]) => name.includes(only));
+const works = chosen(good).map(async ([name, prepare]) => {
   const w = await world();
-  const { result } = await setup(chain, await prepare(w));
+  const { chain: through = chain, ...settings } = await prepare(w);
+  const { result } = await setup(through, settings);
   const { signers } = await chain.horizon.loadAccount(w.issuer.publicKey());
   const { records } = await chain.horizon.offers().seller(w.issuer.publicKey()).call();
   assert.ok(signers.every((s) => s.weight === 0) && !records.length && !result.counts.open && !result.counts.unknown);
   console.log(`closed   ${name}`);
 });
 
-const results = await Promise.allSettled([...works, ...Object.entries(cases).map(async ([name, prepare]) => {
+const results = await Promise.allSettled([...works, ...chosen(cases).map(async ([name, prepare]) => {
   const w = await world();
   const [settings, reason] = await prepare(w);
   await assert.rejects(setup(chain, settings), reason);
@@ -103,5 +156,5 @@ const results = await Promise.allSettled([...works, ...Object.entries(cases).map
   console.log(`refused  ${name}`);
 })]);
 for (const [i, r] of results.entries()) {
-  if (r.status === 'rejected') { console.log(`WRONG    ${[...Object.keys(good), ...Object.keys(cases)][i]}: ${r.reason.message}`); process.exitCode = 1; }
+  if (r.status === 'rejected') { console.log(`WRONG    ${[...chosen(good), ...chosen(cases)][i][0]}: ${r.reason.message}`); process.exitCode = 1; }
 }

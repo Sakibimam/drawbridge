@@ -42,6 +42,7 @@ export function startChecker() {
     try { hash = decodeURIComponent(location.hash); } catch { /* not a link of ours */ }
     const [, network, asset] = /^#(mainnet|testnet)=(.+)$/.exec(hash) ?? [];
     if (asset && complete(asset)) ask(asset, network);
+    else if (hash.length > 1 && network) say('This link does not name a token. Type its name, or paste CODE:ISSUER or a contract address.');
   };
   addEventListener('hashchange', shared);
   shared();

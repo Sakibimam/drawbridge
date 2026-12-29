@@ -11,7 +11,6 @@ const chain = new Chain('testnet');
 const start = Date.now();
 const log = (...words) => console.log(`${String(Math.round((Date.now() - start) / 1000)).padStart(3)} s `, ...words);
 const deployer = await chain.newAccount();
-await upload(chain, deployer, 'drawbridge');
 const bridge = await chain.deploy(deployer, await upload(chain, deployer, 'demo_bridge'));
 
 const w = await createTrial(chain, bridge, log);

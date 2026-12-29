@@ -14,6 +14,8 @@ const LEDGERS_PER_QUESTION = 10_000;
 const EVENTS_PER_ANSWER = 1000;
 
 export function parseAsset(text) {
+  const [address] = /\bG[A-Z2-7]{55}\b/.exec(text ?? '') ?? [];
+  if (address && !StrKey.isValidEd25519PublicKey(address)) throw new Error('That issuer address has a typing mistake in it');
   const [, code, issuer] = /^\s*([A-Za-z0-9]{1,12})[:\-\s]+(G[A-Z2-7]{55})(?:-\d)?\s*$/.exec(text ?? '') ?? [];
   if (!code || !StrKey.isValidEd25519PublicKey(issuer)) throw new Error('Name the asset as CODE:ISSUER');
   return new Asset(code, issuer);
@@ -22,11 +24,9 @@ export function parseAsset(text) {
 /** Reads everything about the issuer that matters for creating units. */
 export async function readIssuer(chain, asset) {
   const issuer = asset.getIssuer();
-  const [found, offers, latest] = await Promise.all([
-    accounts(chain, [issuer]), openOffers(chain, issuer, asset),
-    chain.latest(),
-  ]);
+  const [found, latest] = await Promise.all([accounts(chain, [issuer]), chain.latest()]);
   const account = found.get(issuer) ?? null;
+  const offers = await openOffers(chain, account, asset);
   const silentSince = account && reach(account).fewestOfAll === Infinity
     ? await lastSigned(chain, account, latest.sequence) : null;
   // The issuer signs every allowance, so a long silence proves there is none.
@@ -128,10 +128,15 @@ const price = ({ n, d }) => {
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
-/** Offers of one asset, or everything that the account sells. */
-export async function openOffers(chain, issuer, asset) {
+/**
+ * Offers of one asset, or everything that the account sells. A new offer changes
+ * the account, so Horizon has to know at least the account's last change.
+ */
+export async function openOffers(chain, account, asset) {
+  if (!account?.belongings) return [];
+  await chain.caughtUp(account.changedAt);
   const found = [];
-  const questions = chain.horizon.offers().seller(issuer).limit(200);
+  const questions = chain.horizon.offers().seller(account.address).limit(200);
   let page = await chain.patiently(() => (asset ? questions.selling(asset) : questions).call());
   while (page.records.length) {
     found.push(...page.records);
@@ -150,6 +155,7 @@ export async function openOffers(chain, issuer, asset) {
 /** The ledger of the last thing that a locked issuer signed. */
 async function lastSigned(chain, { address, changedAt }, latest) {
   if (latest - changedAt > LONGEST_ALLOWANCE) return changedAt;
+  await chain.caughtUp(changedAt);
   let page = await chain.patiently(() => chain.horizon.operations()
     .forAccount(address).order('desc').limit(200).call());
   for (let i = 0; i < 5; i++) {
@@ -164,9 +170,13 @@ async function lastSigned(chain, { address, changedAt }, latest) {
 }
 
 /** Allowances can only be looked up by spender, so spenders come from past events. */
-export async function openAllowances(chain, asset, issuer) {
+export async function openAllowances(chain, asset, issuer, atLeast = 0) {
   const contract = asset.contractId(chain.network.passphrase);
-  const { oldestLedger, latestLedger } = await chain.patiently(() => chain.rpc.getHealth());
+  const { oldestLedger, latestLedger } = await chain.patiently(async () => {
+    const health = await chain.rpc.getHealth();
+    if (health.latestLedger < atLeast) throw new Error('The server is behind');
+    return health;
+  });
   // The server drops old ledgers while we read, so keep a distance.
   const startLedger = oldestLedger + 50;
   // Ledgers take 5 seconds or more, so this is never too early.

@@ -17,7 +17,7 @@
 //!    What still arrives is held, so no honest transfer is lost.
 //!
 //! The issuer's classic account can mint without asking any contract, so it has
-//! to be locked. A contract cannot check that. `npm run lock` does.
+//! to be locked. A contract cannot check that. `npm run close` does.
 #![no_std]
 
 mod meter;

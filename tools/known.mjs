@@ -6,7 +6,7 @@
 // next to them. We know what this code is used for. We did not audit it.
 export const KNOWN = {
   // This repository. `npm test` compares it with artifacts/drawbridge.wasm.
-  '3ff60fb4ffbe667ba09aa65afb20bd307fa671c94c9bebe1f4e8862f3781a5be': 'Drawbridge',
+  'ceafd7c67b663f1d2f654d314d26b7657555d024d2f5f9e97c5d4f064edded50': 'Drawbridge',
   'c5ae4c42385931e52caecd6061ffcfdeda189655f2f4062bddcfada20d77df15': 'Demo bridge',
   // Admins of classic assets
   aba81900bc82d24a6f5b66a6fee775bc51543f91dc89e824bd96ffcf3879dba1: 'Circle, admin of USDC and EURC',
@@ -24,4 +24,13 @@ export const KNOWN = {
   // Tokens
   f11078394fd06b3992b4274611a7c47809707bdce61254cffa6dd40fcaad364f: 'Solv token, used by SolvBTC and xSolvBTC',
   '71648e1b8ee1231ea03c096257ed3c6d55478effbfab77b8e587a5139ab84cbe': 'Axelar interchain token, used by USDC.axl',
+};
+
+/**
+ * Creates every Drawbridge and remembers which ones it created. The hash of the
+ * code is not enough: settings could have been written into a contract before it
+ * got that code. Nothing runs on mainnet, so there is no foundry there.
+ */
+export const FOUNDRY = {
+  testnet: 'CDEOP6TZJQU25LSEITJCM2GVUMHUZUIK6ULM6KBREETOKEWJLLOLW7V6',
 };

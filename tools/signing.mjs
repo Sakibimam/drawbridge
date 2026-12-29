@@ -1,6 +1,6 @@
 // Who can sign for a classic account. Reading and judging are separate, so the
 // judging can be tested without a network.
-import { Keypair, StrKey, xdr } from '@stellar/stellar-sdk';
+import { Keypair, SignerKey, StrKey, xdr } from '@stellar/stellar-sdk';
 
 const PER_QUESTION = 190;
 
@@ -15,13 +15,17 @@ export async function accounts(chain, addresses) {
     const { entries } = await chain.patiently(() => chain.rpc.getLedgerEntries(...keys));
     for (const { val, lastModifiedLedgerSeq } of entries) {
       const { account } = val;
-      const [master, , medium, high] = account.thresholds.value;
+      const [master, low, medium, high] = account.thresholds.value;
       const address = StrKey.encodeEd25519PublicKey(account.accountId.ed25519.value);
       found.set(address, {
         address,
+        low,
         medium,
         high,
         changedAt: lastModifiedLedgerSeq,
+        balance: account.balance,
+        /** Everything it owns besides extra signers: offers, trust lines, data. */
+        belongings: account.numSubEntries - account.signers.length,
         signers: [{ kind: 'key', key: address, weight: master, main: true },
           ...account.signers.map(({ key, weight }) => ({ ...signer(key), weight }))]
           .filter((s) => s.weight > 0),
@@ -36,7 +40,7 @@ function signer(key) {
     case 'signerKeyTypeEd25519': return { kind: 'key', key: StrKey.encodeEd25519PublicKey(key.ed25519.value) };
     case 'signerKeyTypePreAuthTx': return { kind: 'approved', key: StrKey.encodePreAuthTx(key.preAuthTx.value) };
     case 'signerKeyTypeHashX': return { kind: 'secret', key: StrKey.encodeSha256Hash(key.hashX.value) };
-    default: return { kind: 'message', key: 'a signed message' };
+    default: return { kind: 'message', key: SignerKey.encodeSignerKey(key) };
   }
 }
 

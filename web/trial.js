@@ -35,7 +35,7 @@ function offer(label, action) {
       next = await action();
     } catch (error) {
       console.error(error);
-      say('Testnet did not answer as expected, and this step is not finished. Try it again. It goes on where it stopped.');
+      say('Testnet did not answer as expected, and this step is not finished. Press the button again.');
     }
     // After the press has ended, so that the next step starts with a fresh button.
     if (next) queueMicrotask(() => offer(...next));
@@ -100,8 +100,12 @@ async function rob() {
   say(again ? 'Trying the same four thefts again.' : 'Trying four thefts, one for each door.');
   move();
   move('waiting', '1,000,000');
-  await steal(chain, world, (name, result) => stamp(name, result));
-  const loot = await count();
+  try {
+    await steal(chain, world, (name, result) => stamp(name, result));
+  } finally {
+    await count();
+  }
+  const loot = $('#loot').textContent;
   if (!again) {
     move('crossed');
     stage.classList.add('robbed');

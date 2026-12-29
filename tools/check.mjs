@@ -60,18 +60,19 @@ async function tokenBehind(chain, id, instance) {
 export const plainName = (text) => String(text ?? '').replace(/[^\p{L}\p{N}\p{S} ._-]/gu, '').trim().slice(0, 32);
 
 async function checkToken(chain, id) {
-  const [code, decimals, supply] = await Promise.all(['symbol', 'decimals', 'total_supply'].map((f) => ask(chain, id, f)));
+  const [code, decimals, total] = await Promise.all(['symbol', 'decimals', 'total_supply'].map((f) => ask(chain, id, f)));
   if (decimals === undefined) throw new Error('That contract is not a token');
   // A contract can answer anything here, also things that would break the page.
-  if (!Number.isInteger(decimals) || decimals > 38) throw new Error('That contract gives an impossible number of decimals');
-  const ctx = { code: plainName(code) || short(id), decimals };
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 38) throw new Error('That contract gives an impossible number of decimals');
+  const supply = typeof total === 'bigint' && total >= 0n ? total : undefined;
+  const ctx = { code: plainName(code) || short(id), decimals, contract: id };
   return finish({ asset: id, code: ctx.code, contract: id, decimals, supply, admin: id, paths: await contractPaths(chain, id, ctx) });
 }
 
 async function checkAsset(chain, asset) {
   const issuer = asset.getIssuer();
   const contract = asset.contractId(chain.network.passphrase);
-  const ctx = { code: asset.code, decimals: 7 };
+  const ctx = { code: asset.code, decimals: 7, contract };
   const about = adminOf(chain, contract).then(async (admin) => ({
     admin, behind: admin?.startsWith('C') ? await contractPaths(chain, admin, ctx) : undefined,
   }));
@@ -127,11 +128,17 @@ async function supplyOf(chain, asset) {
 function finish(result) {
   const order = Object.keys(STATES);
   const paths = result.paths
+    .map((path) => (result.issuer ? endless(path) : path))
     .map((path) => ({ ...path, share: shareOf(path, result.supply) }))
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
   const count = (state) => paths.filter((p) => p.state === state).length;
   return { ...result, paths, counts: Object.fromEntries(order.map((s) => [s, count(s)])) };
 }
+
+/** No account can hold more of a classic asset than this. */
+const MOST_UNITS = 2n ** 63n - 1n;
+const endless = (path) => (path.state === 'capped' && path.most?.amount >= MOST_UNITS
+  ? { ...path, state: 'open', most: undefined, text: `${path.text} No account can hold more than that, so it is no limit.` } : path);
 
 /** What a capped path is, compared with everything that exists. */
 function shareOf({ state, most }, supply) {

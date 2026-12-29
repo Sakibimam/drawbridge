@@ -18,5 +18,3 @@ export async function deployAsset(chain, key, asset) {
   await chain.send(key, Operation.createStellarAssetContract({ asset }));
   return asset.contractId(chain.network.passphrase);
 }
-
-export { drawbridgeArgs } from './setup.mjs';

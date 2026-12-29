@@ -2,14 +2,15 @@
 //   --guardian G... --guardian G... --bridge C...=1000 [--confirm]
 // Testnet. Without --confirm it checks everything and sends nothing. Give --key
 // more than once if the issuer needs several keys. If it stopped halfway, add
-// --drawbridge C... to go on with the Drawbridge that it created.
+// --drawbridge C... to go on with the Drawbridge that it created. Halfway, only a
+// key that is made from yours can sign for the issuer, so go on with the same keys.
 import { parseArgs } from 'node:util';
 import { Chain, UNIT } from './chain.mjs';
 import { STATES, headline } from './check.mjs';
 import { issuerPaths, leftOpen, parseAsset } from './issuer.mjs';
 import { keyFrom } from './keys.mjs';
-import { preflight } from './lock.mjs';
-import { setup } from './setup.mjs';
+import { inspect, preflight } from './lock.mjs';
+import { compare, setup } from './setup.mjs';
 import { accounts, reach } from './signing.mjs';
 
 const many = { type: 'string', multiple: true, default: [] };
@@ -23,6 +24,7 @@ const options = {
   confirm: { type: 'boolean' },
   'accept-unknown-allowances': { type: 'boolean' },
   'end-other-assets': { type: 'boolean' },
+  'accept-contracts': { type: 'boolean' },
 };
 
 async function run() {
@@ -40,10 +42,18 @@ async function run() {
     guardians: values.guardian,
     acceptUnknown: values['accept-unknown-allowances'],
     acceptOthers: values['end-other-assets'],
+    acceptContracts: values['accept-contracts'],
   };
   const key = values.key.map(keyFrom);
 
   if (!values.confirm) {
+    if (values.drawbridge) {
+      await compare(chain, values.drawbridge, { ...settings, bridges });
+      if ((await inspect(chain, asset, values.drawbridge)).finished) {
+        console.log('This setup is finished already.');
+        return;
+      }
+    }
     const before = await preflight(chain, key, asset, {
       ...settings, bridges: bridges.map((b) => b.bridge), drawbridge: values.drawbridge,
     });
@@ -70,7 +80,8 @@ async function run() {
 }
 
 run().catch((error) => {
-  const flag = /also made/.test(error.message) ? ' with --end-other-assets' : ' with --accept-unknown-allowances';
+  const [, flag] = [[/also made/, ' with --end-other-assets'], [/no contract wallet/, ' with --accept-contracts'], [/./, ' with --accept-unknown-allowances']]
+    .find(([about]) => about.test(error.message));
   console.error(`\n${error.message}${error.message.endsWith('say so') ? flag : ''}`);
   process.exitCode = 1;
 });

@@ -144,13 +144,16 @@ export class Chain {
   async finish(tx) {
     if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
     // Sending the same signed transaction twice is safe: it can only count once.
-    const send = () => this.patiently(() => this.rpc.sendTransaction(tx));
+    let sendings = 0;
+    const send = () => this.patiently(() => { sendings += 1; return this.rpc.sendTransaction(tx); });
     let sent = await send();
     for (let i = 0; sent.status === 'TRY_AGAIN_LATER' && i < 5; i++) {
       await pause(2000);
       sent = await send();
     }
-    if (sent.status === 'ERROR') {
+    // If an answer got lost, the first sending may have worked. Then the network
+    // refuses the second one, and that says nothing.
+    if (sent.status === 'ERROR' && (sendings === 1 || !await this.arrived(sent.hash))) {
       throw new Refused(`Refused by the network: ${sent.errorResult?.result?.type ?? 'unknown reason'}`);
     }
     // Transactions expire after 90 seconds, so by then the answer is final.
@@ -163,6 +166,24 @@ export class Chain {
     if (done.status === 'FAILED') throw new Refused(`Failed: ${this.link(sent.hash)}`);
     if (done.status !== 'SUCCESS') throw new Error(`The network did not say what happened to ${this.link(sent.hash)}`);
     return { ...done, txHash: sent.hash };
+  }
+
+  /** Whether a transaction got through. New ones take some seconds to show up. */
+  async arrived(hash) {
+    for (let i = 0; i < 8; i++) {
+      const { status } = await this.patiently(() => this.rpc.getTransaction(hash));
+      if (status !== 'NOT_FOUND') return true;
+      await pause(1000);
+    }
+    return false;
+  }
+
+  /** Waits until Horizon, which runs apart from the RPC server, knows this ledger. */
+  async caughtUp(ledger) {
+    await this.patiently(async () => {
+      const { records: [last] } = await this.horizon.ledgers().order('desc').limit(1).call();
+      if (last.sequence < ledger) throw new Error('Horizon is behind');
+    });
   }
 
   latest() {

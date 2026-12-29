@@ -106,7 +106,7 @@ export async function repair(chain, w, report) {
     guardians: [w.guardian.publicKey(), w.spare.publicKey()],
     bridges: [{ bridge: w.bridge, limit: LIMIT }],
     drawbridge: w.created,
-    handOver: (to) => chain.send(w.second, new Contract(w.bridge).call('hand_over', arg.address(w.token), arg.address(to)),
+    handOver: (to, key) => chain.send(key, new Contract(w.bridge).call('hand_over', arg.address(w.token), arg.address(to)),
       { source: w.issuer.publicKey() }),
     report: (news) => {
       w.created ??= news.drawbridge;

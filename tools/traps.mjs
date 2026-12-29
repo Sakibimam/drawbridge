@@ -9,6 +9,8 @@ import {
 } from '@stellar/stellar-sdk';
 import { Chain, UNIT, arg } from './chain.mjs';
 import { list, symbol } from './contracts.mjs';
+import { hashOf, upload } from './deployment.mjs';
+import { drawbridgeArgs } from './setup.mjs';
 
 const chain = new Chain('testnet');
 const mainnet = new Chain('mainnet');
@@ -125,6 +127,18 @@ const traps = {
     const admin = await chain.deploy(w.owner, paxosCode, [owner, owner, owner, who(holder), owner, list(), arg.address(w.token)]);
     await chain.call(w.issuer, w.token, 'set_admin', arg.address(admin));
     await chain.send(w.owner, LOCK);
+    return w;
+  },
+  // The real code with good settings, but it could have been given that code later.
+  'drawbridge-of-unknown-origin': async () => {
+    const w = await world();
+    const people = await Promise.all([1, 2, 3].map(() => chain.newAccount()));
+    await upload(chain, w.owner, 'drawbridge');
+    const [owner, ...guardians] = people.map((p) => p.publicKey());
+    const admin = await chain.deploy(w.owner, hashOf('drawbridge'), drawbridgeArgs({
+      token: w.token, owner, guardians, bridges: [{ bridge: w.owner.publicKey(), limit: 100n }],
+    }));
+    await chain.call(w.issuer, w.token, 'set_admin', arg.address(admin));
     return w;
   },
   'far-away-lane': async () => {

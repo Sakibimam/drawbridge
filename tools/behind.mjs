@@ -10,7 +10,7 @@ import {
   MOST_MEMBERS, ask, entriesOf, hex, instances, interfaceOf, list, members, setting, symbol, whoCan,
 } from './contracts.mjs';
 import { short } from './issuer.mjs';
-import { KNOWN } from './known.mjs';
+import { FOUNDRY, KNOWN } from './known.mjs';
 import { accounts, power } from './signing.mjs';
 
 const AXELAR = {
@@ -69,18 +69,26 @@ export async function contractPaths(chain, id, ctx) {
   } else paths = [unreadable(me)];
 
   if (newCode) paths.push(await newCode);
-  return KNOWN[instance.hash] ? paths : paths.map(doubt);
+  if (!KNOWN[instance.hash]) return paths.map((path) => doubt(path));
+  return KNOWN[instance.hash] === 'Drawbridge' && !await isMade(chain, id)
+    ? paths.map((path) => doubt(path, 'It has the code of Drawbridge, but Drawbridge\'s foundry did not create it. So somebody could have hidden other settings in it before.')) : paths;
+}
+
+/** Whether a Drawbridge had its code from the start. See contracts/foundry. */
+export async function isMade(chain, id) {
+  const foundry = FOUNDRY[chain.network.name];
+  return Boolean(foundry && await ask(chain, foundry, 'made', arg.address(id)));
 }
 
 /**
  * Good news from code that we do not know does not count. Bad news about new code
  * does not either, because the function that we looked at can be a decoy.
  */
-function doubt(path) {
+function doubt(path, reason = DOUBT) {
   if (path.sure) return path;
   const { most, ...rest } = path;
   const state = path.state === 'open' && path.id !== 'replaced-code' ? 'open' : 'unknown';
-  return { ...rest, state, text: path.text.endsWith(DOUBT) ? path.text : `${path.text} ${DOUBT}` };
+  return { ...rest, state, text: path.text.endsWith(reason) ? path.text : `${path.text} ${reason}` };
 }
 const DOUBT = 'The contract says this about itself, and we do not know its code.';
 
@@ -333,6 +341,7 @@ async function drawbridge(me) {
     ask(chain, id, 'bridges'), ask(chain, id, 'config'), ask(chain, id, 'in_control'),
   ]);
   if (!inControl) return [{ id: 'admin', name: 'Drawbridge', state: 'unknown', text: 'This Drawbridge is not the admin of the asset yet.' }];
+  if (config?.token !== ctx.contract) return [{ id: 'admin', name: 'Drawbridge', state: 'unknown', text: 'This Drawbridge was made for another asset.' }];
   const paths = await Promise.all(bridges.map(async (bridge) => {
     const room = await ask(chain, id, 'room', arg.address(bridge));
     const name = (await kindOf(chain, bridge)).name;
@@ -347,31 +356,45 @@ async function drawbridge(me) {
         who: bridge,
       };
   }));
-  const [who, pending] = await Promise.all([whoIs(chain, config.owner), waiting(me)]);
+  const [who, pending, watching] = await Promise.all([
+    whoIs(chain, config.owner), waiting(me), awake(chain, config.guardians),
+  ]);
+  const owner = config.owner.startsWith('C') ? `${who.text}, if it can do that,` : `${who.text},`;
   return [...paths, ...pending, {
     id: 'new-minter',
     name: 'Adding another minter',
     state: 'delayed',
-    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait).replace(/^(?=[a-z])/, 'one ')} in public, and any of ${config.guardians.length} guardians can stop it. The owner can also ask to replace the guardians, which most of them together can stop.`,
+    text: `The owner, ${owner} can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait).replace(/^(?=[a-z])/, 'one ')} in public, and ${watching ? `any of ${watching} guardians can stop it` : 'none of its guardians can act, so nobody can stop it'}. The owner can also ask to replace the guardians${watching ? ', which most of them together can stop' : ''}.`,
     who: config.owner,
   }];
+}
+
+/** How many guardians can sign, as far as we can see. */
+async function awake(chain, guardians) {
+  const found = await accounts(chain, guardians.filter((g) => g.startsWith('G')));
+  return guardians.filter((g) => g.startsWith('C') || (found.has(g) && power(found.get(g)).state !== 'closed')).length;
 }
 
 const MOST_HOLDS = 4000;
 const clock = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What the owner has started already: approved mints and proposed changes. */
-async function waiting({ chain, id, ctx }) {
+async function waiting({ chain, id, instance, ctx }) {
   const now = BigInt(Math.floor(Date.now() / 1000));
   const [holds, proposals] = await Promise.all(['held_count', 'proposal_count'].map((name) => ask(chain, id, name)));
-  const read = async (name, count, most) => (await entriesOf(chain, id,
-    Array.from({ length: Math.min(count, most) }, (_, i) => list(symbol(name), arg.u32(count - i)))))
+  // Proposals up to this one are dead.
+  const proposed = proposals - (setting(instance, 'Void') ?? 0);
+  const read = async (name, last, count) => (await entriesOf(chain, id,
+    Array.from({ length: Math.min(count, MOST_HOLDS) }, (_, i) => list(symbol(name), arg.u32(last - i)))))
     .map(([[, number], value]) => ({ number, ...value }));
-  const [stored, changes] = await Promise.all([read('Hold', holds, MOST_HOLDS), read('Proposal', proposals, MOST_HOLDS)]);
+  const [stored, changes] = await Promise.all([read('Hold', holds, holds), read('Proposal', proposals, proposed)]);
   const paths = [];
   // The network puts entries to sleep that nobody touched for a month.
   if (holds > MOST_HOLDS || stored.length < Math.min(holds, MOST_HOLDS)) {
     paths.push({ id: 'waiting', name: 'Older held mints', state: 'unknown', text: `We could read ${stored.length} of ${holds} held mints. The owner may have approved one of the others.` });
+  }
+  if (proposed > MOST_HOLDS) {
+    paths.push({ id: 'proposal', name: 'Older changes that the owner proposed', state: 'unknown', text: `We only read the last ${MOST_HOLDS} of ${proposed}. One of the others may hand over the asset.` });
   }
   const approved = stored.filter((hold) => hold.state[0] === 'Approved');
   const alive = changes.filter((change) => change.expires_at >= now);
@@ -446,7 +469,7 @@ async function minterPaths({ chain, id: manager, ctx }, minter) {
     const paths = await Promise.all([
       layerzero(chain, minter, ctx).then((path) => ({ ...base, ...path })), bridgeRules(chain, minter),
     ]);
-    return kind.known ? paths : paths.map(doubt);
+    return kind.known ? paths : paths.map((path) => doubt(path));
   }
   if (kind.kind === 'axelar') {
     const path = { ...base, ...await axelar(chain, minter, manager, ctx) };
