@@ -6,7 +6,7 @@ export const scene = `
   <path class="pier" d="M118 82h22v50h-22zM240 82h22v50h-22z"/>
   <path class="road" d="M0 74h140v9H0zM240 74h120v9H240z"/>
   <g class="leaf">
-    <path class="road" d="M140 74h100v9H140z"/>
+    <path class="road" d="M139 74h101v9H139z"/>
     <path class="brace" d="M148 83l14 9h64l14-9"/>
   </g>
   <path class="tower" d="M244 74V40h14v34"/>

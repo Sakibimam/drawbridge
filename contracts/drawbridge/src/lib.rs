@@ -9,7 +9,7 @@
 //!    completes, so nothing is stuck on the bridge, and no units exist yet.
 //! 3. **A held mint can never beat the limit by waiting.** Without the owner's
 //!    approval it is released only when it fits. If everybody sleeps, a hacked
-//!    bridge gets its limit and no more.
+//!    bridge gets its limit per window and no more.
 //! 4. **Stopping is instant, allowing waits.** The guardian can stop anything
 //!    that waits, and can create nothing.
 //!

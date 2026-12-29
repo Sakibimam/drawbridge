@@ -16,5 +16,5 @@ jobs:
       - run: npm ci
       - run: cargo clippy --all-targets -- -D warnings
       - run: npm test
-      - run: cargo build --release --target wasm32v1-none
+      - run: npm run build:contracts
       - run: npm run build

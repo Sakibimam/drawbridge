@@ -92,6 +92,7 @@ npm run lock -- CODE:ISSUER --drawbridge C... --key issuer.key
 - A hacked bridge can still mint up to its limit. Drawbridge caps the loss.
 - A thief who fills the limit makes honest transfers wait.
 - If the owner's key is stolen and the guardian does not react during the wait, the thief wins.
+- The owner can freeze and claw back at once, if the issuer turned those powers on before the lock. A stolen owner key can too.
 - A stolen guardian key creates nothing, but it can block everything, including its own replacement. Use a multisig account or contract for both roles.
 - It does not protect tokens that a bridge keeps locked in its own vault.
 
@@ -100,7 +101,7 @@ npm run lock -- CODE:ISSUER --drawbridge C... --key issuer.key
 ```
 npm test                 # 30 contract tests and 5 tool tests, needs Rust 1.97
 npm run test:lock        # the lock against real traps on testnet, about a minute
-cargo build --release --target wasm32v1-none
+npm run build:contracts  # needs the target wasm32v1-none
 npm run deploy:demo      # your own copy of the demo, about 4 minutes
 ```
 
