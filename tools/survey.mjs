@@ -14,7 +14,7 @@ import { instances, setting } from './contracts.mjs';
 import { accounts, reach } from './signing.mjs';
 
 const wanted = Number(process.argv[2] ?? 1000);
-const AT_ONCE = 6;
+const AT_ONCE = 3;
 const chain = new Chain('mainnet');
 const json = (url) => chain.patiently(async () => {
   const answer = await fetch(url);
@@ -119,4 +119,5 @@ const survey = {
 };
 writeFileSync(new URL('../deployments/mainnet-survey.json', import.meta.url),
   `${JSON.stringify(survey, (_, v) => (typeof v === 'bigint' ? String(v) : v), 2)}\n`);
+await import('./survey-report.mjs');
 console.log(JSON.stringify({ ...survey, bridged: survey.bridged.length, leftovers: survey.leftovers.length }, null, 2));
