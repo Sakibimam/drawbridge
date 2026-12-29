@@ -381,7 +381,7 @@ const clock = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-G
 
 /** What the owner has started already: approved mints and proposed changes. */
 async function waiting({ chain, id, instance, ctx }) {
-  const now = BigInt(Math.floor(Date.now() / 1000));
+  const now = BigInt(await chain.now());
   const [holds, proposals] = await Promise.all(['held_count', 'proposal_count'].map((name) => ask(chain, id, name)));
   // Proposals up to this one are dead.
   const proposed = proposals - (setting(instance, 'Void') ?? 0);

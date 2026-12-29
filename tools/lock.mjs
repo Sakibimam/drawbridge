@@ -68,13 +68,18 @@ export async function lock(chain, keys, asset, drawbridge, { report = () => {}, 
       const { hash } = admin === address
         ? await chain.send(own, new Contract(contract).call('set_admin', arg.address(drawbridge)), as)
         : await handOver(own);
+      // Some contracts only announce a new admin at first.
+      if (await chain.read(contract, 'admin') !== drawbridge) refuse('The admin of the token contract did not hand over');
       report({ step: 'Drawbridge is the only admin', hash });
     }
   } catch (error) {
     // After a lost connection, another run goes on. After a refusal it could not.
     if (!error.refusal && error.name !== 'Refused') throw error;
     if (await chain.read(contract, 'admin') === drawbridge) throw error;
-    await giveBack(chain, keys, asset, original);
+    await giveBack(chain, keys, asset, original).catch((second) => {
+      const had = original?.signers.map((s) => `${s.key} (${s.weight})`).join(', ');
+      throw new Error(`${error.message}. The issuer could not get its keys back: ${second.message}. Repeat that with --give-back.${had ? ` Its keys were ${had}` : ''}`);
+    });
     refuse(`${error.message}. Nothing was locked, and the issuer has its keys back`);
   }
   // More than a hundred sales do not fit into one transaction.
@@ -107,11 +112,13 @@ export async function giveBack(chain, keys, asset, original) {
   const own = setupKey(keys, address);
   await alone(chain, address, own);
   const given = unique(keys);
+  // One transaction cannot carry more signatures.
+  const together = Math.min(given.length, 20);
   const { signers, low, medium, high } = original ?? {
     signers: given.map((key) => ({ kind: 'key', key: key.publicKey(), weight: 1, main: key.publicKey() === address })),
-    low: given.length,
-    medium: given.length,
-    high: given.length,
+    low: together,
+    medium: together,
+    high: together,
   };
   return chain.send(own, [
     removeKey(own),
@@ -132,27 +139,38 @@ async function again(action) {
   }
 }
 
-const isAlone = (account, own) => account.signers.length === 1 && account.signers[0].key === own.publicKey();
+const ALL = 255;
+const isOurs = ({ signers, low, medium, high }, own) => signers.some((s) => s.key === own.publicKey()
+  && s.weight >= Math.max(low, medium, high));
 
-/** The issuer, once the server knows that only the setup can sign for it. */
-const alone = (chain, address, own) => chain.patiently(async () => {
-  const account = (await accounts(chain, [address])).get(address);
-  if (!isAlone(account, own)) throw new Error('Somebody else can still sign for the issuer');
-  return account;
-});
+/**
+ * The issuer, once nobody but the setup can sign for it. A key that somebody added
+ * in the very moment of the takeover is still there and has to go too.
+ */
+async function alone(chain, address, own) {
+  for (let i = 0; i < 10; i++) {
+    const account = await chain.patiently(async () => {
+      const now = (await accounts(chain, [address])).get(address);
+      if (!isOurs(now, own)) throw new Error('The issuer does not know the key of this setup');
+      return now;
+    });
+    const others = account.signers.filter((s) => s.key !== own.publicKey());
+    if (!others.length) return account;
+    await chain.send(own, [...remove(others), Operation.setOptions({ masterWeight: 0 })], { source: address })
+      .catch((error) => { if (error.name !== 'Refused') throw error; });
+  }
+  throw new Error('Somebody goes on adding keys to the issuer');
+}
 
 /** All assets of the issuer and the spending permissions for them. */
-async function everything(chain, asset, own, { acceptUnknown, acceptOthers, drawbridge, handOver }) {
+async function everything(chain, asset, own, { acceptOthers, drawbridge, handOver }) {
   const account = await alone(chain, asset.getIssuer(), own);
   const admin = await chain.read(asset.contractId(chain.network.passphrase), 'admin');
   if (![account.address, drawbridge].includes(admin) && !handOver) refuse(foreign(admin));
   const others = await otherAssets(chain, asset, await openOffers(chain, account), account);
-  await checkOthers(chain, others, { acceptOthers, acceptUnknown });
-  const all = await Promise.all([asset, ...others].map(async (one) => {
-    const { open } = await openAllowances(chain, one, account.address, account.changedAt);
-    return open.map(({ spender }) => ({ contract: one.contractId(chain.network.passphrase), spender }));
-  }));
-  return { admin, permissions: all.flat() };
+  await checkOthers(chain, others, acceptOthers);
+  const { open } = await openAllowances(chain, [asset, ...others], account.address, account.changedAt);
+  return { admin, permissions: open };
 }
 
 const foreign = (admin) => `${admin} is the admin of the token contract. It has to hand that over first`;
@@ -164,11 +182,11 @@ const remove = (signers) => signers.filter((s) => !s.main).map((s) => Operation.
 
 function replaceKeys(signers, own) {
   return [...remove(signers), Operation.setOptions({
-    signer: { ed25519PublicKey: own.publicKey(), weight: 1 },
+    signer: { ed25519PublicKey: own.publicKey(), weight: ALL },
     masterWeight: 0,
-    lowThreshold: 1,
-    medThreshold: 1,
-    highThreshold: 1,
+    lowThreshold: ALL,
+    medThreshold: ALL,
+    highThreshold: ALL,
   })];
 }
 
@@ -218,7 +236,7 @@ export async function preflight(chain, keys, asset, {
   }
 
   // An earlier run may have stopped after it took over.
-  const alone = isAlone(account, setupKey(keys, address));
+  const alone = isOurs(account, setupKey(keys, address));
   const signing = [];
   if (!alone) {
     const mine = unique(keys).map((key) => ({
@@ -240,7 +258,7 @@ export async function preflight(chain, keys, asset, {
   }
   if (!acceptUnknown && !before.allowances.complete) refuse(OLD_PERMISSION);
   const sales = await openOffers(chain, account);
-  await checkOthers(chain, await otherAssets(chain, asset, sales, account), { acceptOthers, acceptUnknown });
+  await checkOthers(chain, await otherAssets(chain, asset, sales, account), acceptOthers);
   await enoughLumens(chain, address, sales.length + account.signers.length);
   return { ...before, admin, alone, signing };
 }
@@ -251,7 +269,9 @@ async function enoughLumens(chain, address, operations) {
   const account = await chain.patiently(() => chain.horizon.loadAccount(address));
   const { balance, selling_liabilities: promised } = account.balances.find((b) => b.asset_type === 'native');
   const locked = (2 + account.subentry_count + account.num_sponsoring - account.num_sponsored) * 0.5;
-  const needed = 0.6 + 0.02 * operations;
+  // Keys that somebody else pays for cost the issuer half a lumen when they come back.
+  const sponsored = account.signers.filter((s) => s.sponsor).length;
+  const needed = 0.6 + 0.02 * operations + 0.5 * sponsored;
   if (balance - promised - locked < needed) refuse(`The issuer needs ${needed.toFixed(1)} lumens that it can spend, for the setup. Send it some first`);
 }
 
@@ -310,17 +330,14 @@ async function otherAssets(chain, asset, sales, { changedAt }) {
   return [...codes].map(([code, used]) => Object.assign(new Asset(code, asset.getIssuer()), { used }));
 }
 
-async function checkOthers(chain, others, { acceptOthers, acceptUnknown }) {
+async function checkOthers(chain, others, acceptOthers) {
   const names = others.filter((o) => o.used).map((o) => o.code).join(', ');
   if (names && !acceptOthers) refuse(`The same issuer also made ${names}. The lock ends them for good: nobody could mint them any more. If you want that, say so`);
   await Promise.all(others.map(async (other) => {
-    const [admin, { complete }] = await Promise.all([
-      ask(chain, other.contractId(chain.network.passphrase), 'admin'), openAllowances(chain, other, other.getIssuer()),
-    ]);
+    const admin = await ask(chain, other.contractId(chain.network.passphrase), 'admin');
     if (admin && admin !== other.getIssuer()) {
       refuse(`${other.code} of the same issuer could still be printed after the lock, because ${admin} is the admin of its token contract`);
     }
-    if (other.used && !complete && !acceptUnknown) refuse(OLD_PERMISSION);
   }));
 }
 

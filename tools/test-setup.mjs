@@ -39,6 +39,7 @@ function interrupted(meanwhile) {
 
 /** These are refused after the setup took over, so it has to give the keys back. */
 const undone = {
+  'an admin that only promises to hand over': async ({ asset, good }) => [asset, { ...good, handOver: () => chain.send(stranger, Operation.bumpSequence({ bumpTo: '0' })) }],
   'somebody else becomes the admin meanwhile': async ({ asset, good }) => [asset, good],
   'somebody else becomes the admin of another asset meanwhile': async ({ issuer, good }) => {
     const other = new Asset('OTHER', issuer.publicKey());
@@ -133,6 +134,29 @@ const good = {
     await sell();
     (async () => { for (;;) await sell(); })().catch(() => {});
     return { ...settings, payer: account };
+  },
+  // The setup removes the keys that it read. These come a moment later.
+  'keys that a program keeps adding': async ({ issuer, good: settings }) => {
+    const bots = await Promise.all([1, 2, 3].map(() => chain.newAccount()));
+    const payer = await chain.newAccount();
+    const add = (bot) => chain.send([bot, issuer], Operation.setOptions({
+      source: issuer.publicKey(), signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 },
+    }), { source: bot.publicKey() });
+    return {
+      ...settings,
+      payer,
+      report: ({ drawbridge }) => { if (drawbridge) bots.forEach(async (bot) => { try { for (;;) await add(bot); } catch { /* it lost its power */ } }); },
+    };
+  },
+  // More contracts than one question to the server can name.
+  'a permission for the last of six assets': async ({ issuer, good: settings }) => {
+    const { sequence } = await chain.latest();
+    const others = ['A', 'B', 'C', 'D', 'E'].map((code) => new Asset(code, issuer.publicKey()));
+    await chain.send(await chain.newAccount(), others.map((other) => Operation.changeTrust({ asset: other })));
+    await chain.send(issuer, new Contract(await deployAsset(chain, issuer, others[4])).call('approve',
+      arg.address(issuer.publicKey()), arg.address(two.publicKey()), arg.i128(5n * UNIT), arg.u32(sequence + 5000)));
+    let taken = 0;
+    return { ...settings, report: ({ step }) => { taken += /permission/.test(step); if (/locked/.test(step)) assert.equal(taken, 1); } };
   },
   // Right after the setup looked, somebody adds a key, a sale and a permission.
   'changes between the look and the lock': async ({ issuer, asset, good: settings }) => {

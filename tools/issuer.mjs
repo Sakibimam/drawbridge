@@ -175,8 +175,8 @@ async function lastSigned(chain, { address, changedAt }, latest) {
 }
 
 /** Allowances can only be looked up by spender, so spenders come from past events. */
-export async function openAllowances(chain, asset, issuer, atLeast = 0) {
-  const contract = asset.contractId(chain.network.passphrase);
+export async function openAllowances(chain, assets, issuer, atLeast = 0) {
+  const contracts = [assets].flat().map((asset) => asset.contractId(chain.network.passphrase));
   const { oldestLedger, latestLedger } = await chain.patiently(async () => {
     const health = await chain.rpc.getHealth();
     if (health.latestLedger < atLeast) throw new Error('The server is behind');
@@ -190,8 +190,9 @@ export async function openAllowances(chain, asset, issuer, atLeast = 0) {
     nativeToScVal('approve', { type: 'symbol' }).toXDR('base64'),
     arg.address(issuer).toXDR('base64'), '*', '*',
   ];
-  const filters = [{ type: 'contract', contractIds: [contract], topics: [topic] }];
-  const spenders = new Set();
+  // A question can name five contracts. For more, all contracts are asked at once.
+  const filters = [{ type: 'contract', contractIds: contracts.length > 5 ? undefined : contracts, topics: [topic] }];
+  const found = new Set();
   // A server looks at 10,000 ledgers per question at most, so ask for all parts at once.
   const parts = [];
   for (let from = startLedger; from <= latestLedger; from += LEDGERS_PER_QUESTION) {
@@ -200,7 +201,7 @@ export async function openAllowances(chain, asset, issuer, atLeast = 0) {
   await Promise.all(parts.map(async ([from, to]) => {
     let page = await chain.patiently(() => chain.rpc.getEvents({ startLedger: from, endLedger: to, filters, limit: EVENTS_PER_ANSWER }));
     for (;;) {
-      page.events.forEach((event) => spenders.add(scValToNative(event.topic[2])));
+      page.events.forEach((event) => found.add(`${event.contractId} ${scValToNative(event.topic[2])}`));
       const { cursor } = page;
       const reached = cursor ? Number(BigInt(cursor.split('-')[0]) >> 32n) : to;
       if (page.events.length < EVENTS_PER_ANSWER && reached >= to - 1) break;
@@ -209,9 +210,9 @@ export async function openAllowances(chain, asset, issuer, atLeast = 0) {
     }
   }));
   const open = [];
-  for (const spender of spenders) {
+  for (const [contract, spender] of [...found].map((both) => both.split(' ')).filter(([id]) => contracts.includes(id))) {
     const amount = await chain.read(contract, 'allowance', arg.address(issuer), arg.address(spender));
-    if (amount > 0n) open.push({ spender, amount });
+    if (amount > 0n) open.push({ contract, spender, amount });
   }
   return { open, since, complete: await isYounger(chain, issuer, startLedger) };
 }
