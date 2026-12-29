@@ -14,10 +14,11 @@
     "build": "vite build web",
     "build:contracts": "node tools/build.mjs",
     "prove": "node tools/prove.mjs",
-    "scan": "node tools/scan.mjs",
+    "check": "node tools/scan.mjs",
     "lock": "node tools/lock.mjs",
     "test": "cargo test && node --test tools/*.test.mjs",
     "ways": "node tools/ways.mjs",
+    "test:check": "node tools/test-check.mjs",
     "test:lock": "node tools/test-lock.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },

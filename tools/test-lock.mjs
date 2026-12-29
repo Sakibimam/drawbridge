@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Asset, Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { Chain, arg } from './chain.mjs';
 import { deployAsset, drawbridgeArgs, upload } from './deployment.mjs';
-import { lock, scan, waysIn } from './issuer.mjs';
+import { issuerPaths, leftOpen, lock, readIssuer } from './issuer.mjs';
 
 const chain = new Chain('testnet');
 
@@ -77,8 +77,8 @@ await Promise.all([
   })(),
   (async () => {
     const w = await world(hash);
-    const found = waysIn(await scan(chain, w.asset));
-    assert.equal(found.length, 5, found.join('\n'));
+    const found = leftOpen(issuerPaths(await readIssuer(chain, w.asset))).map((p) => p.id);
+    assert.deepEqual(found, ['issuer-keys', 'secret-word', 'open-offer', 'allowance']);
     const done = await lock(chain, w.issuer, w.asset, w.drawbridge);
     const open = await steal(w);
     console.log(`Locked with Drawbridge, still open: ${open.join(', ') || 'none'}\n${chain.link(done.hash)}`);

@@ -2,7 +2,7 @@
 // Without --confirm it only shows what it would do.
 import { parseArgs } from 'node:util';
 import { Chain } from './chain.mjs';
-import { lock, parseAsset, scan, waysIn } from './issuer.mjs';
+import { issuerPaths, leftOpen, lock, parseAsset, readIssuer } from './issuer.mjs';
 import { keyFrom } from './keys.mjs';
 
 const { values, positionals } = parseArgs({
@@ -18,9 +18,10 @@ try {
   const chain = new Chain('testnet');
   const asset = parseAsset(positionals[0]);
   if (!values.drawbridge) throw new Error('Name the contract with --drawbridge C...');
-  const before = await scan(chain, asset);
-  console.log(`Found on ${asset}:\n- ${waysIn(before).join('\n- ') || 'nothing that can mint'}`);
-  if (!before.allowancesComplete && !values['accept-unknown-allowances']) {
+  const before = await readIssuer(chain, asset);
+  const open = leftOpen(issuerPaths(before, asset.code));
+  console.log(`Found on ${asset}:\n${open.map((p) => `- ${p.name}: ${p.text}`).join('\n') || '- nothing that can print'}`);
+  if (!before.allowances.complete && !values['accept-unknown-allowances']) {
     throw new Error('This issuer is older than the events that public servers keep, so an old '
       + 'allowance could be missed. An allowance ends by itself after about 180 days at most. '
       + 'Pass --accept-unknown-allowances if you know there is none.');

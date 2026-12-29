@@ -47,7 +47,10 @@ const build = (source, operations) => {
   return builder.setTimeout(600).build();
 };
 
-/** Each returns the hash of the transaction that created units. */
+/**
+ * Each returns the hash of the transaction that created units. With `w.leave`
+ * it stops just before, so that the checker has an unused trap to find.
+ */
 const ways = {
   'second-key': async (w) => {
     const other = Keypair.random();
@@ -79,6 +82,7 @@ const ways = {
     source.incrementSequenceNumber(); // the transaction that adds the signer comes first
     const later = build(source, w.pay());
     await chain.send(w.issuer, [Operation.setOptions({ signer: { preAuthTx: later.hash(), weight: 1 } }), lockMain]);
+    if (w.leave) return undefined;
     return (await chain.horizon.submitTransaction(later)).hash;
   },
   'signed-message': async (w) => {
@@ -97,6 +101,7 @@ const ways = {
     const { sequence } = await chain.rpc.getLatestLedger();
     await chain.call(w.issuer, w.token, 'approve', arg.address(w.issuer.publicKey()), arg.address(w.thief.publicKey()), arg.i128(UNIT), arg.u32(sequence + 10_000));
     await chain.send(w.issuer, lockMain);
+    if (w.leave) return undefined;
     return (await chain.call(w.thief, w.token, 'transfer_from', arg.address(w.thief.publicKey()), arg.address(w.issuer.publicKey()), arg.address(w.thief.publicKey()), arg.i128(UNIT))).hash;
   },
   'admin-account': async (w) => {
@@ -117,12 +122,14 @@ const ways = {
     const admin = await chain.deploy(w.thief, hashOf('demo_upgradable'), [arg.address(w.thief.publicKey())]);
     await chain.call(w.issuer, w.token, 'set_admin', arg.address(admin));
     await chain.send(w.issuer, lockMain);
+    if (w.leave) return undefined;
     await chain.call(w.thief, admin, 'upgrade', arg.bytes(hashOf('demo_minter')));
     return (await chain.call(w.thief, admin, 'print', arg.address(w.token), arg.address(w.thief.publicKey()), arg.i128(UNIT))).hash;
   },
   'deleted-issuer': async (w) => {
     // Nobody can sign for an account that is gone, until somebody makes it again.
     await chain.send(w.issuer, Operation.accountMerge({ destination: w.thief.publicKey() }));
+    if (w.leave) return undefined;
     await chain.send(w.thief, Operation.createAccount({ destination: w.issuer.publicKey(), startingBalance: '5' }));
     return (await chain.send(w.issuer, w.pay())).hash;
   },
@@ -173,6 +180,8 @@ const only = process.argv.slice(2);
 const deployer = await chain.newAccount();
 for (const name of ['demo_minter', 'demo_upgradable']) await upload(chain, deployer, name);
 
+/** Using these once closes them again. */
+const usedUp = ['approved-transaction', 'allowance', 'replaced-code', 'deleted-issuer'];
 const found = {};
 let wrong = 0;
 const jobs = [
@@ -181,6 +190,11 @@ const jobs = [
     const hash = await run(w);
     if (await w.held() !== UNIT) throw new Error('No unit arrived');
     found[name] = { asset: w.asset.toString(), hash };
+    if (usedUp.includes(name)) {
+      const unused = await world(name);
+      await run(Object.assign(unused, { leave: true }));
+      found[name].unused = unused.asset.toString();
+    }
     console.log(`PRINTS   ${name}  ${chain.link(hash)}`);
   }),
   ...Object.entries(harmless).map(([name, run]) => async () => {

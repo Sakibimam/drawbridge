@@ -36,6 +36,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 export class Refused extends Error {
   constructor(message) {
     super(message);
+    this.name = 'Refused';
     this.code = Number(/Error\(Contract, #(\d+)\)/.exec(message)?.[1]) || undefined;
   }
 }
@@ -45,6 +46,19 @@ export class Chain {
     this.network = NETWORKS[network];
     this.rpc = new rpc.Server(this.network.rpc);
     this.horizon = new Horizon.Server(this.network.horizon);
+  }
+
+  /** Public servers have bad moments. Tries again unless the answer is a refusal. */
+  async patiently(ask, times = 5) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await ask();
+      } catch (error) {
+        const status = error.response?.status;
+        if (error.name === 'Refused' || status === 404 || status === 400 || attempt === times) throw error;
+        await pause(700 * 2 ** (attempt - 1));
+      }
+    }
   }
 
   link(hash) {
@@ -116,6 +130,11 @@ export class Chain {
 
   /** Reads without signing or paying. Any funded account can be the source. */
   async read(contract, name, ...args) {
+    return scValToNative((await this.simulate(contract, name, ...args)).result.retval);
+  }
+
+  /** Runs a call without sending it. The answer names everybody who has to sign. */
+  async simulate(contract, name, ...args) {
     const source = new Account(Keypair.fromRawEd25519Seed(new Uint8Array(32)).publicKey(), '0');
     const tx = new TransactionBuilder(source, {
       fee: '100',
@@ -126,7 +145,7 @@ export class Chain {
       .build();
     const simulated = await this.rpc.simulateTransaction(tx);
     if (simulated.error) throw new Refused(simulated.error);
-    return scValToNative(simulated.result.retval);
+    return simulated;
   }
 
   async deploy(keypair, wasmHash, args = []) {
@@ -139,10 +158,12 @@ export class Chain {
   }
 }
 
-/** 12345678 becomes "1.2345678". */
-export function units(amount) {
+/** 12345678 becomes "1.2345678". Long tails of small numbers are cut, not rounded up. */
+export function units(amount, decimals = 7) {
   const value = BigInt(amount);
-  const whole = (value / UNIT).toLocaleString('en-US');
-  const part = String(value % UNIT).padStart(7, '0').replace(/0+$/, '');
-  return part ? `${whole}.${part}` : whole;
+  const one = 10n ** BigInt(decimals);
+  const whole = (value / one).toLocaleString('en-US');
+  if (value / one >= 1000n) return whole;
+  const part = String(value % one).padStart(decimals, '0').slice(0, 7).replace(/0+$/, '');
+  return part && decimals ? `${whole}.${part}` : whole;
 }

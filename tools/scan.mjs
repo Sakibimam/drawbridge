@@ -1,23 +1,21 @@
-// npm run scan -- CODE:ISSUER [--mainnet]     Reads only.
+// npm run check -- CODE:ISSUER [--testnet]     Reads only. Also takes a C... token.
 import { parseArgs } from 'node:util';
-import { Chain } from './chain.mjs';
-import { parseAsset, scan, waysIn } from './issuer.mjs';
+import { Chain, units } from './chain.mjs';
+import { STATES, check, headline } from './check.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { mainnet: { type: 'boolean' } },
+  options: { testnet: { type: 'boolean' }, json: { type: 'boolean' } },
 });
 try {
-  const chain = new Chain(values.mainnet ? 'mainnet' : 'testnet');
-  const report = await scan(chain, parseAsset(positionals[0]));
-  const ways = waysIn(report);
-  console.log(`${report.asset}\nAdmin of the asset contract: ${report.admin ?? 'not deployed yet'}\n`);
-  console.log(ways.length
-    ? `The issuer's own account can create units, whatever the admin says:\n- ${ways.join('\n- ')}`
-    : 'Only the admin can create units.');
-  if (!report.allowancesComplete) {
-    console.log(`\nAllowances given before ${report.allowancesKnownSince.toISOString().slice(0, 10)}`
-      + ' are unknown: public servers forget events after about a week.');
+  const result = await check(new Chain(values.testnet ? 'testnet' : 'mainnet'), positionals.join(' '));
+  if (values.json) {
+    console.log(JSON.stringify(result, (_, v) => (typeof v === 'bigint' ? String(v) : v), 2));
+  } else {
+    console.log(`${headline(result)}\n${result.supply === undefined ? '' : `${units(result.supply, result.decimals)} ${result.code} exist.\n`}`);
+    for (const { state, name, text, share, next } of result.paths) {
+      console.log(`${STATES[state].padEnd(18)}${name}\n${' '.repeat(18)}${text}${share ? ` That is ${share}.` : ''}${next ? ` Check ${next} too.` : ''}`);
+    }
   }
 } catch (error) {
   console.error(error.message);

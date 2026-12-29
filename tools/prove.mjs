@@ -4,7 +4,7 @@ import { Address, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { ITS } from './axelar.mjs';
 import { Chain, UNIT, arg } from './chain.mjs';
 import { hashOf } from './deployment.mjs';
-import { parseAsset, scan, waysIn } from './issuer.mjs';
+import { issuerPaths, leftOpen, parseAsset, readIssuer } from './issuer.mjs';
 
 const chain = new Chain('testnet');
 const demo = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url)));
@@ -29,7 +29,7 @@ await Promise.all([
   check('Drawbridge is the only admin of SAFE', async () => (
     await chain.read(demo.safe.contract, 'admin') === demo.drawbridge)),
   check('The issuer of SAFE has no way left to mint', async () => (
-    waysIn(await scan(chain, safe)).length === 0)),
+    leftOpen(issuerPaths(await readIssuer(chain, safe))).length === 0)),
   check('Before the lock the issuer\'s own key could mint', async () => (
     (await transaction('issuer key can mint before the lock')).successful)),
   check('Axelar itself says that its token is Drawbridge', async () => (
