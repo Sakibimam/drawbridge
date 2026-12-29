@@ -5,7 +5,9 @@
     "issuer locked": "f4af2a3a73929ccc2e93881fe21e0c3f7b22ed54b3eb6e86297c0357b8d7f4f9",
     "linked on Axelar": "7a1eb7cf8e0284ca1f74a0c5bbc8e15e190af423a9d3c69aed3b74d01fc883e4",
     "5 SAFE sent over Axelar": "8e6c50ff624dad3c20d17ef0c6c93e56e43bc85e32e75783e15567ddb29ffdf1",
-    "150 SAFE sent over Axelar": "a480e0f5ef3691b37ee3afeda7e55db61004918328d78e3bd1189cde111e2aac"
+    "150 SAFE sent over Axelar": "a480e0f5ef3691b37ee3afeda7e55db61004918328d78e3bd1189cde111e2aac",
+    "5 SAFE minted": "fecc7b8da817688ba6f091806ed7550e93bcbcfac4631e052ded1471540e26e1",
+    "150 SAFE held": "57341a4bd1567dbbc321669f9635b11eec87bac53c99fc83dccd888a48ecf9ee"
   },
   "safe": {
     "asset": "SAFE:GCAECD3BVTKBNWT4X6YCKLVGHXSVOJUJWRGJ7XQNFFPPDAJQGPREKXEU",
@@ -21,6 +23,8 @@
     "farSide": {
       "chain": "ethereum-sepolia",
       "token": "0xe1E86a687CeFC708553e493E880BA5f285efe6C2"
-    }
-  }
+    },
+    "hold": 1
+  },
+  "madeAt": "2026-12-29T10:21:50.120Z"
 }
