@@ -139,8 +139,9 @@ async function close() {
 async function stop() {
   say('One guardian says no.');
   if (!world.cancelled) {
-    world.cancelled = (await cancel(chain, world, hold)).hash;
-    receipt('Cancelled by a guardian, and the bridge is paused', world.cancelled);
+    const { hash } = await cancel(chain, world, hold);
+    world.cancelled = true;
+    if (hash) receipt('Cancelled by a guardian, and the bridge is paused', hash);
   }
   move('back');
   await show(await check(chain, world.asset.toString()));

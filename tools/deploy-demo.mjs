@@ -33,7 +33,7 @@ const [contract] = await Promise.all([
 ]);
 out.safe = { asset: safe.toString(), contract };
 const bridge = await chain.deploy(owner, hashOf('demo_bridge'));
-const drawbridge = await create(chain, owner, {
+const { id: drawbridge } = await create(chain, owner, {
   token: contract,
   owner: owner.publicKey(),
   guardians: guardians.map((g) => g.publicKey()),

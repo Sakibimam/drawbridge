@@ -91,7 +91,7 @@ The contract is in [`contracts/drawbridge/src`](contracts/drawbridge/src). The a
 
 ## How the setup locks an issuer
 
-This cannot be undone, so [`lock.mjs`](tools/lock.mjs) first refuses everything that would leave nobody, or the wrong person, in charge. Then one transaction replaces all keys of the issuer by one that only the setup has, made from the keys you gave. From then on nobody can add a sale or a permission. It takes back what it finds, hands the asset to Drawbridge and removes that last key. If it breaks off, run it again with the same keys.
+This cannot be undone, so [`lock.mjs`](tools/lock.mjs) first refuses everything that would leave nobody, or the wrong person, in charge. Then one transaction replaces all keys of the issuer by one that only the setup has, made from the keys you gave. From then on nobody can add a sale or a permission. It takes back what it finds, hands the asset to Drawbridge and removes that last key. If something is there that it must not lock, it gives all keys back and says why. If it breaks off, run it again with the same keys, or take them back with `--give-back`.
 
 ## How we tried to break it
 
@@ -101,6 +101,7 @@ We had AI agents that had not seen the code before attack the contract, the setu
 - **It believed a Drawbridge with a hidden bridge.** Somebody had written that bridge into a contract of their own and then gave it our code. That is why the foundry exists.
 - **The setup locked issuers with nobody, or the wrong person, in charge.** `npm run test:setup` tries 15 of these mistakes. All are refused before the issuer is locked.
 - **A program that kept selling got past the setup.** The sale was there after the lock, and nobody could end it any more. Now the keys go first.
+- **Then it could get stuck with those keys.** If another program changed the asset at the wrong moment, the setup refused to go on and nobody could sign any more. Now it gives the keys back.
 - **In the contract, nobody got more than the limit out.** They did find honest transfers that waited for ever, and an expired change that came back to life. Those are tests in [`attacks.rs`](contracts/drawbridge/tests/attacks.rs) now.
 
 [`random.rs`](contracts/drawbridge/tests/random.rs) plays months of random mints and changes against the limits. It checks them by their plain definition, without the contract's own code.
@@ -159,7 +160,7 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 npm test                 # 65 contract tests and 19 tool tests, needs Rust 1.97
 npm run test:check       # the checker against 29 tokens on testnet that try to fool it
 npm run test:lock        # the whole demo without the page, about 100 seconds
-npm run test:setup       # 15 setups to refuse, and 6 difficult ones that have to work
+npm run test:setup       # setups to refuse, to undo, and difficult ones that have to work
 npm run test:resume      # the setup with lost requests, broken off after each step
 npm run close -- CODE:ISSUER ...   # the setup for your own testnet token, see tools/close.mjs
 npm run survey           # the mainnet counts, reads only, about half an hour

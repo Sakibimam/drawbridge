@@ -128,6 +128,11 @@ const price = ({ n, d }) => {
 export const short = (address) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 
+/** All units of a classic asset, from what Horizon counts. */
+export const inExistence = (r) => [r.balances.authorized, r.balances.authorized_to_maintain_liabilities, r.balances.unauthorized,
+  r.claimable_balances_amount, r.liquidity_pools_amount, r.contracts_amount]
+  .reduce((sum, v) => sum + BigInt((v ?? '0').replace('.', '')), 0n);
+
 /**
  * Offers of one asset, or everything that the account sells. A new offer changes
  * the account, so Horizon has to know at least the account's last change.

@@ -5,7 +5,7 @@ import { StrKey } from '@stellar/stellar-sdk';
 import { ask, instances, interfaceOf } from './contracts.mjs';
 import { contractPaths, duration } from './behind.mjs';
 import { KNOWN } from './known.mjs';
-import { issuerPaths, parseAsset, readIssuer, short } from './issuer.mjs';
+import { inExistence, issuerPaths, parseAsset, readIssuer, short } from './issuer.mjs';
 import { accounts, power } from './signing.mjs';
 
 /** Worst first. */
@@ -118,11 +118,7 @@ async function adminPaths(chain, admin, issuer, facts) {
 
 async function supplyOf(chain, asset) {
   const { records } = await chain.patiently(() => chain.horizon.assets().forCode(asset.code).forIssuer(asset.getIssuer()).call());
-  if (!records.length) return undefined;
-  const r = records[0];
-  return [r.balances.authorized, r.balances.authorized_to_maintain_liabilities, r.balances.unauthorized,
-    r.claimable_balances_amount, r.liquidity_pools_amount, r.contracts_amount]
-    .reduce((sum, v) => sum + BigInt((v ?? '0').replace('.', '')), 0n);
+  return records.length ? inExistence(records[0]) : undefined;
 }
 
 function finish(result) {

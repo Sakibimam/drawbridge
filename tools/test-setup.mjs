@@ -22,6 +22,31 @@ async function world() {
   return { issuer, asset, good };
 }
 
+/** Does something else right after the Drawbridge was created. */
+function interrupted(meanwhile) {
+  const other = Object.create(chain);
+  other.deployed = false;
+  other.send = async (...request) => {
+    const answer = await chain.send(...request);
+    if (!other.deployed && typeof answer.value === 'string') {
+      other.deployed = true;
+      await meanwhile();
+    }
+    return answer;
+  };
+  return other;
+}
+
+/** These are refused after the setup took over, so it has to give the keys back. */
+const undone = {
+  'somebody else becomes the admin meanwhile': async ({ asset, good }) => [asset, good],
+  'somebody else becomes the admin of another asset meanwhile': async ({ issuer, good }) => {
+    const other = new Asset('OTHER', issuer.publicKey());
+    await deployAsset(chain, issuer, other);
+    return [other, { ...good, acceptOthers: true }];
+  },
+};
+
 const cases = {
   'the issuer as owner': async ({ issuer, good }) => [
     { ...good, owner: issuer.publicKey() }, /issuer is locked for good/],
@@ -39,6 +64,7 @@ const cases = {
   'another asset of the issuer that nobody mentioned': async ({ issuer, good }) => {
     const other = new Asset('OTHER', issuer.publicKey());
     await chain.send(stranger, Operation.changeTrust({ asset: other }));
+    await chain.send(issuer, Operation.payment({ asset: other, destination: stranger.publicKey(), amount: '1' }));
     return [good, /also made OTHER/];
   },
   'another asset that is only on sale': async ({ issuer, good }) => {
@@ -78,7 +104,7 @@ const cases = {
   'a Drawbridge that somebody else runs': async ({ good }) => {
     const token = good.asset.contractId(chain.network.passphrase);
     const thief = await chain.newAccount();
-    const drawbridge = await create(chain, thief, { ...good, token, owner: thief.publicKey() });
+    const { id: drawbridge } = await create(chain, thief, { ...good, token, owner: thief.publicKey() });
     return [{ ...good, drawbridge }, /The owner of that Drawbridge is/];
   },
 };
@@ -110,21 +136,25 @@ const good = {
   },
   // Right after the setup looked, somebody adds a key, a sale and a permission.
   'changes between the look and the lock': async ({ issuer, asset, good: settings }) => {
-    const slow = Object.create(chain);
-    slow.call = async (key, contract, name, ...rest) => {
-      const answer = await chain.call(key, contract, name, ...rest);
-      if (name === 'make') {
-        const { sequence } = await chain.latest();
-        await chain.send(issuer, [
-          Operation.setOptions({ signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 } }),
-          Operation.manageSellOffer({ selling: new Asset('OTHER', issuer.publicKey()), buying: Asset.native(), amount: '5', price: '1' }),
-        ]);
-        await chain.send(issuer, new Contract(asset.contractId(chain.network.passphrase)).call('approve',
-          arg.address(issuer.publicKey()), arg.address(two.publicKey()), arg.i128(5n * UNIT), arg.u32(sequence + 5000)));
-      }
-      return answer;
+    const { sequence } = await chain.latest();
+    const meanwhile = async () => {
+      await chain.send(issuer, [
+        Operation.setOptions({ signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 } }),
+        Operation.manageSellOffer({ selling: new Asset('OTHER', issuer.publicKey()), buying: Asset.native(), amount: '5', price: '1' }),
+      ]);
+      await chain.send(issuer, new Contract(asset.contractId(chain.network.passphrase)).call('approve',
+        arg.address(issuer.publicKey()), arg.address(two.publicKey()), arg.i128(5n * UNIT), arg.u32(sequence + 5000)));
     };
-    return { ...settings, acceptOthers: true, chain: slow };
+    return { ...settings, acceptOthers: true, chain: interrupted(meanwhile) };
+  },
+  'more sales than fit into one transaction': async ({ issuer, asset, good: settings }) => {
+    const sell = () => Operation.manageSellOffer({ selling: asset, buying: Asset.native(), amount: '5', price: '1' });
+    await chain.send(issuer, Array.from({ length: 99 }, sell));
+    return { ...settings, chain: interrupted(() => chain.send(issuer, [sell(), sell()])) };
+  },
+  'a trust line that a stranger opened': async ({ issuer, good: settings }) => {
+    await chain.send(await chain.newAccount(), Operation.changeTrust({ asset: new Asset('SCAM', issuer.publicKey()) }));
+    return { ...settings, key: [issuer, issuer] };
   },
   'a forged mint while the setup was broken off': async ({ asset, good: settings }) => {
     let drawbridge;
@@ -146,7 +176,19 @@ const works = chosen(good).map(async ([name, prepare]) => {
   console.log(`closed   ${name}`);
 });
 
-const results = await Promise.allSettled([...works, ...chosen(cases).map(async ([name, prepare]) => {
+const undoing = chosen(undone).map(async ([name, prepare]) => {
+  const w = await world();
+  const second = Keypair.random();
+  await chain.send(w.issuer, Operation.setOptions({ signer: { ed25519PublicKey: second.publicKey(), weight: 1 } }));
+  const [asset, settings] = await prepare(w);
+  const through = interrupted(() => chain.call(w.issuer, asset.contractId(chain.network.passphrase), 'set_admin', arg.address(stranger.publicKey())));
+  await assert.rejects(setup(through, settings), /the issuer has its keys back/);
+  const { signers } = await chain.horizon.loadAccount(w.issuer.publicKey());
+  assert.deepEqual(signers.map((s) => [s.key, s.weight]).sort(), [[w.issuer.publicKey(), 1], [second.publicKey(), 1]].sort());
+  console.log(`undone   ${name}`);
+});
+
+const results = await Promise.allSettled([...works, ...undoing, ...chosen(cases).map(async ([name, prepare]) => {
   const w = await world();
   const [settings, reason] = await prepare(w);
   await assert.rejects(setup(chain, settings), reason);
@@ -156,5 +198,5 @@ const results = await Promise.allSettled([...works, ...chosen(cases).map(async (
   console.log(`refused  ${name}`);
 })]);
 for (const [i, r] of results.entries()) {
-  if (r.status === 'rejected') { console.log(`WRONG    ${[...chosen(good), ...chosen(cases)][i][0]}: ${r.reason.message}`); process.exitCode = 1; }
+  if (r.status === 'rejected') { console.log(`WRONG    ${[...chosen(good), ...chosen(undone), ...chosen(cases)][i][0]}: ${r.reason.message}`); process.exitCode = 1; }
 }

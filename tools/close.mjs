@@ -3,13 +3,14 @@
 // Testnet. Without --confirm it checks everything and sends nothing. Give --key
 // more than once if the issuer needs several keys. If it stopped halfway, add
 // --drawbridge C... to go on with the Drawbridge that it created. Halfway, only a
-// key that is made from yours can sign for the issuer, so go on with the same keys.
+// key that is made from yours can sign for the issuer, so go on with the same keys,
+// or use --give-back to let your keys sign again.
 import { parseArgs } from 'node:util';
 import { Chain, UNIT } from './chain.mjs';
 import { STATES, headline } from './check.mjs';
 import { issuerPaths, leftOpen, parseAsset } from './issuer.mjs';
 import { keyFrom } from './keys.mjs';
-import { inspect, preflight } from './lock.mjs';
+import { giveBack, inspect, preflight } from './lock.mjs';
 import { compare, setup } from './setup.mjs';
 import { accounts, reach } from './signing.mjs';
 
@@ -22,6 +23,7 @@ const options = {
   bridge: many,
   drawbridge: { type: 'string' },
   confirm: { type: 'boolean' },
+  'give-back': { type: 'boolean' },
   'accept-unknown-allowances': { type: 'boolean' },
   'end-other-assets': { type: 'boolean' },
   'accept-contracts': { type: 'boolean' },
@@ -31,6 +33,11 @@ async function run() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options });
   const chain = new Chain('testnet');
   const asset = parseAsset(positionals[0]);
+  if (values['give-back']) {
+    const { hash } = await giveBack(chain, values.key.map(keyFrom), asset);
+    console.log(`Your keys can sign for the issuer again, all of them together: ${chain.link(hash)}`);
+    return;
+  }
   const bridges = values.bridge.map((text) => {
     const [, bridge, limit] = /^(C[A-Z2-7]{55})=(\d+)$/.exec(text) ?? [];
     if (!bridge) throw new Error('Name each bridge with its limit: --bridge C...=1000');

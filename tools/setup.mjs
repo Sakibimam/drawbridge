@@ -1,10 +1,10 @@
 // One setup: a Drawbridge for an asset, its bridges behind it, every other way
 // to print closed, and the check again at the end. Runs in Node and in the page.
-import { Keypair, Operation } from '@stellar/stellar-sdk';
+import { Contract, Keypair, Operation } from '@stellar/stellar-sdk';
 import { arg } from './chain.mjs';
 import { check } from './check.mjs';
 import { list } from './contracts.mjs';
-import { lock, preflight } from './lock.mjs';
+import { lock, preflight, setupKey } from './lock.mjs';
 import { FOUNDRY } from './known.mjs';
 
 const DAY = 86_400;
@@ -18,10 +18,11 @@ export function drawbridgeArgs({ token, owner, guardians, window = DAY, wait = H
   ];
 }
 
-/** Creates a Drawbridge, which has no power yet, and returns its id. */
-export async function create(chain, payer, settings) {
-  const salt = Keypair.random().rawPublicKey();
-  return (await chain.call(payer, FOUNDRY[chain.network.name], 'make', arg.bytes(salt), ...drawbridgeArgs(settings))).value;
+/** Creates a Drawbridge, which has no power yet. */
+export async function create(chain, payer, settings, from) {
+  const make = new Contract(FOUNDRY[chain.network.name]).call('make', arg.bytes(Keypair.random().rawPublicKey()), ...drawbridgeArgs(settings));
+  const { value, hash } = await chain.send(payer, make, from);
+  return { id: value, hash };
 }
 
 /**
@@ -37,13 +38,17 @@ export async function setup(chain, { payer, key, asset, handOver, drawbridge, ac
     ready = await preflight(chain, key, asset, {
       ...settings, bridges: settings.bridges.map((b) => b.bridge), handOver, acceptUnknown, acceptOthers, acceptContracts,
     });
+    // If the issuer pays and an earlier run took over its keys, only that key works.
+    const signer = ready.alone && payer.publicKey() === asset.getIssuer() ? setupKey(key, asset.getIssuer()) : payer;
+    const from = { source: payer.publicKey() };
     if (!ready.admin) {
-      const { hash } = await chain.send(payer, Operation.createStellarAssetContract({ asset }));
+      const { hash } = await chain.send(signer, Operation.createStellarAssetContract({ asset }), from);
       ready.admin = asset.getIssuer();
       report({ step: 'Token contract created', hash });
     }
-    id = await create(chain, payer, { token, ...settings });
-    report({ step: 'Drawbridge created', drawbridge: id });
+    const made = await create(chain, signer, { token, ...settings }, from);
+    ({ id } = made);
+    report({ step: 'Drawbridge created', drawbridge: id, hash: made.hash });
   }
   await lock(chain, key, asset, id, {
     report, ready, acceptUnknown, acceptOthers, acceptContracts, handOver: handOver && ((key) => handOver(id, key)),

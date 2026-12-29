@@ -79,6 +79,8 @@ async function choose(text, submitted) {
     row.append(button);
     return row;
   }));
+  // An old message would now stand above the answer to it.
+  if (known.length && !answer.querySelector('.verdict')) answer.replaceChildren();
   if (!known.length && submitted) say('No token has that name. Paste CODE:ISSUER or a contract address.');
 }
 

@@ -118,5 +118,12 @@ export async function repair(chain, w, report) {
 }
 
 /** One guardian says no. The bridge is paused by the same call. */
-export const cancel = (chain, w, id) => chain.call(w.guardian, w.drawbridge, 'cancel',
-  arg.address(w.guardian.publicKey()), arg.u32(id));
+export async function cancel(chain, w, id) {
+  try {
+    return await chain.call(w.guardian, w.drawbridge, 'cancel', arg.address(w.guardian.publicKey()), arg.u32(id));
+  } catch (error) {
+    // The answer to an earlier try may have been lost. Then it is done.
+    if (error.name !== 'Refused' || (await chain.read(w.drawbridge, 'held', arg.u32(id))).state[0] !== 'Cancelled') throw error;
+    return {};
+  }
+}

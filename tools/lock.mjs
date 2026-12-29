@@ -3,7 +3,8 @@
 //
 // Other people and programs may still sign for the issuer meanwhile. So first
 // one transaction replaces all of its keys by one that only this setup has. What
-// is read after that cannot change behind our back any more.
+// is read after that cannot change behind our back any more. If it finds something
+// that it must not lock, it gives the keys back.
 import {
   Asset, Contract, Keypair, Operation, StrKey, hash as sha256,
 } from '@stellar/stellar-sdk';
@@ -11,20 +12,22 @@ import { arg } from './chain.mjs';
 import { ask, instances, interfaceOf } from './contracts.mjs';
 import { isMade } from './behind.mjs';
 import {
-  issuerPaths, leftOpen, openAllowances, openOffers, readIssuer,
+  inExistence, issuerPaths, leftOpen, openAllowances, openOffers, readIssuer,
 } from './issuer.mjs';
 import { KNOWN } from './known.mjs';
 import { accounts, reach, whoSigns } from './signing.mjs';
 
-const refuse = (reason) => { throw new Error(reason); };
+const refuse = (reason) => { throw Object.assign(new Error(reason), { refusal: true }); };
+
+const unique = (keys) => [...new Map([keys].flat().map((key) => [key.publicKey(), key])).values()];
 
 /**
  * The key that signs for the issuer while the setup runs. It is made from the
  * given keys, so that another run with the same keys has it again, and nothing
  * is lost if this one breaks off. A program with one of those keys does not know it.
  */
-function setupKey(keys, address) {
-  const secrets = [keys].flat().map((key) => [...key.rawSecretKey()]).sort().flat();
+export function setupKey(keys, address) {
+  const secrets = unique(keys).map((key) => [...key.rawSecretKey()]).sort().flat();
   return Keypair.fromRawEd25519Seed(sha256(Uint8Array.from([...new TextEncoder().encode(`Drawbridge setup of ${address}`), ...secrets])));
 }
 
@@ -43,33 +46,47 @@ export async function lock(chain, keys, asset, drawbridge, { report = () => {}, 
   const before = ready ?? await preflight(chain, keys, asset, { ...made, ...accepted, drawbridge, handOver });
 
   const own = setupKey(keys, address);
+  let original;
   if (!before.alone) {
     const { hash } = await again(async () => {
-      const account = (await accounts(chain, [address])).get(address);
-      return chain.send(keys, replaceKeys(account.signers, own), as);
+      original = (await accounts(chain, [address])).get(address);
+      return chain.send(before.signing, replaceKeys(original.signers, own), as);
     });
     report({ step: 'Every other key of the issuer removed', hash });
   }
 
-  // From here on nobody else can sign, so this is all there is.
-  const { permissions } = await everything(chain, asset, own, accepted);
-  for (const { contract, spender } of permissions) {
-    const { hash } = await chain.send(own, new Contract(contract).call('approve',
-      arg.address(address), arg.address(spender), arg.i128(0), arg.u32(0)), as);
-    report({ step: 'Spending permission taken back', hash });
-  }
   const contract = asset.contractId(chain.network.passphrase);
-  const admin = await chain.read(contract, 'admin');
-  if (admin !== drawbridge) {
-    const { hash } = admin === address
-      ? await chain.send(own, new Contract(contract).call('set_admin', arg.address(drawbridge)), as)
-      : await handOver(own);
-    report({ step: 'Drawbridge is the only admin', hash });
+  try {
+    // From here on nobody else can sign, so this is all there is.
+    const { admin, permissions } = await everything(chain, asset, own, { ...accepted, drawbridge, handOver });
+    for (const permission of permissions) {
+      const { hash } = await chain.send(own, new Contract(permission.contract).call('approve',
+        arg.address(address), arg.address(permission.spender), arg.i128(0), arg.u32(0)), as);
+      report({ step: 'Spending permission taken back', hash });
+    }
+    if (admin !== drawbridge) {
+      const { hash } = admin === address
+        ? await chain.send(own, new Contract(contract).call('set_admin', arg.address(drawbridge)), as)
+        : await handOver(own);
+      report({ step: 'Drawbridge is the only admin', hash });
+    }
+  } catch (error) {
+    // After a lost connection, another run goes on. After a refusal it could not.
+    if (!error.refusal && error.name !== 'Refused') throw error;
+    if (await chain.read(contract, 'admin') === drawbridge) throw error;
+    await giveBack(chain, keys, asset, original);
+    refuse(`${error.message}. Nothing was locked, and the issuer has its keys back`);
   }
-  // One transaction, so there is no moment in which half of it is done. Somebody
+  // More than a hundred sales do not fit into one transaction.
+  for (;;) {
+    const sales = await openOffers(chain, await alone(chain, address, own));
+    if (sales.length < 100) break;
+    await again(async () => chain.send(own, endSales((await openOffers(chain, await alone(chain, address, own))).slice(0, 100)), as));
+  }
+  // The rest is one transaction. Somebody
   // can buy from an open sale at this very moment. Then it is tried again.
   const { hash } = await again(async () => (
-    chain.send(own, endEverything(await openOffers(chain, await alone(chain, address, own)), own), as)));
+    chain.send(own, [...endSales(await openOffers(chain, await alone(chain, address, own))), removeKey(own)], as)));
   report({ step: 'Issuer locked, sales and extra keys removed', hash });
 
   const after = await readIssuer(chain, asset);
@@ -79,6 +96,30 @@ export async function lock(chain, keys, asset, drawbridge, { report = () => {}, 
   if ((await openOffers(chain, after.account)).length) refuse('The issuer still sells something');
   if (await chain.read(contract, 'admin') !== drawbridge) refuse('Drawbridge is not the admin');
   return { hash, before, after: paths };
+}
+
+/**
+ * Undoes the first step of the setup. Without `original`, which only the run that
+ * did it knows, the given keys can sign again, all of them together.
+ */
+export async function giveBack(chain, keys, asset, original) {
+  const address = asset.getIssuer();
+  const own = setupKey(keys, address);
+  await alone(chain, address, own);
+  const given = unique(keys);
+  const { signers, low, medium, high } = original ?? {
+    signers: given.map((key) => ({ kind: 'key', key: key.publicKey(), weight: 1, main: key.publicKey() === address })),
+    low: given.length,
+    medium: given.length,
+    high: given.length,
+  };
+  return chain.send(own, [
+    removeKey(own),
+    ...signers.filter((s) => !s.main).map((s) => Operation.setOptions({ signer: { ...signerOf(s), weight: s.weight } })),
+    Operation.setOptions({
+      masterWeight: signers.find((s) => s.main)?.weight ?? 0, lowThreshold: low, medThreshold: medium, highThreshold: high,
+    }),
+  ], { source: address });
 }
 
 async function again(action) {
@@ -101,19 +142,24 @@ const alone = (chain, address, own) => chain.patiently(async () => {
 });
 
 /** All assets of the issuer and the spending permissions for them. */
-async function everything(chain, asset, own, { acceptUnknown, acceptOthers }) {
+async function everything(chain, asset, own, { acceptUnknown, acceptOthers, drawbridge, handOver }) {
   const account = await alone(chain, asset.getIssuer(), own);
-  const others = await otherAssets(chain, asset, await openOffers(chain, account));
+  const admin = await chain.read(asset.contractId(chain.network.passphrase), 'admin');
+  if (![account.address, drawbridge].includes(admin) && !handOver) refuse(foreign(admin));
+  const others = await otherAssets(chain, asset, await openOffers(chain, account), account);
   await checkOthers(chain, others, { acceptOthers, acceptUnknown });
   const all = await Promise.all([asset, ...others].map(async (one) => {
     const { open } = await openAllowances(chain, one, account.address, account.changedAt);
     return open.map(({ spender }) => ({ contract: one.contractId(chain.network.passphrase), spender }));
   }));
-  return { permissions: all.flat() };
+  return { admin, permissions: all.flat() };
 }
+
+const foreign = (admin) => `${admin} is the admin of the token contract. It has to hand that over first`;
 
 const assetOf = ({ code, issuer }) => (issuer ? new Asset(code, issuer) : Asset.native());
 
+const removeKey = (key) => Operation.setOptions({ signer: { ed25519PublicKey: key.publicKey(), weight: 0 } });
 const remove = (signers) => signers.filter((s) => !s.main).map((s) => Operation.setOptions({ signer: { ...signerOf(s), weight: 0 } }));
 
 function replaceKeys(signers, own) {
@@ -127,14 +173,9 @@ function replaceKeys(signers, own) {
 }
 
 /** Ends every sale of the issuer, also of its other assets. Nobody could later. */
-function endEverything(sales, own) {
-  return [
-    ...sales.map((o) => Operation.manageSellOffer({
-      selling: assetOf(o.selling), buying: assetOf(o.buying), amount: '0', price: o.price, offerId: o.id,
-    })),
-    Operation.setOptions({ signer: { ed25519PublicKey: own.publicKey(), weight: 0 } }),
-  ];
-}
+const endSales = (sales) => sales.map((o) => Operation.manageSellOffer({
+  selling: assetOf(o.selling), buying: assetOf(o.buying), amount: '0', price: o.price, offerId: o.id,
+}));
 
 /** What a Drawbridge that exists says about itself. */
 export async function inspect(chain, asset, drawbridge) {
@@ -167,31 +208,41 @@ export async function preflight(chain, keys, asset, {
 }) {
   const address = asset.getIssuer();
   const contract = asset.contractId(chain.network.passphrase);
-  const [before, admin] = await Promise.all([
-    readIssuer(chain, asset), ask(chain, contract, 'admin'),
-    livingPeople(chain, { address, contract, owner, guardians, bridges, acceptContracts }),
-  ]);
+  const [before, admin] = await Promise.all([readIssuer(chain, asset), ask(chain, contract, 'admin')]);
   const { account } = before;
   if (!account) refuse('The issuer account does not exist');
+  if (reach(account).fewestOfAll === Infinity) refuse('Nobody can sign for that issuer any more. It is locked already');
+  // Once Drawbridge has the asset, an unlocked issuer is worse than any of these.
+  if (!drawbridge || admin !== drawbridge) {
+    await livingPeople(chain, { address, contract, owner, guardians, bridges, acceptContracts });
+  }
 
   // An earlier run may have stopped after it took over.
   const alone = isAlone(account, setupKey(keys, address));
+  const signing = [];
   if (!alone) {
-    const mine = [keys].flat().map((key) => account.signers.find((s) => s.key === key.publicKey())
-      ?? refuse(`The key ${key.publicKey()} cannot sign for the issuer of that asset`));
-    const weight = mine.reduce((sum, s) => sum + s.weight, 0);
+    const mine = unique(keys).map((key) => ({
+      key,
+      weight: account.signers.find((s) => s.key === key.publicKey())?.weight
+        ?? refuse(`The key ${key.publicKey()} cannot sign for the issuer of that asset. If an earlier run stopped halfway, give exactly the same keys as then`),
+    })).sort((a, b) => b.weight - a.weight);
     const needed = Math.max(account.low, account.medium, account.high, 1);
+    let weight = 0;
+    // The network refuses a signature that is not needed.
+    for (const one of mine) {
+      if (weight < needed) signing.push(one.key);
+      weight += one.weight;
+    }
     if (weight < needed) refuse(`Locking needs keys with a weight of ${needed} together, and these have ${weight}. Add another key`);
   }
   if (admin && admin !== address && admin !== drawbridge && !handOver) {
-    refuse(`${admin} is the admin of the token contract. It has to hand that over first`);
+    refuse(foreign(admin));
   }
   if (!acceptUnknown && !before.allowances.complete) refuse(OLD_PERMISSION);
   const sales = await openOffers(chain, account);
-  await checkOthers(chain, await otherAssets(chain, asset, sales), { acceptOthers, acceptUnknown });
-  if (sales.length > 99) refuse('Too many offers for one transaction. Cancel some first');
+  await checkOthers(chain, await otherAssets(chain, asset, sales, account), { acceptOthers, acceptUnknown });
   await enoughLumens(chain, address, sales.length + account.signers.length);
-  return { ...before, admin, sales, alone };
+  return { ...before, admin, alone, signing };
 }
 const OLD_PERMISSION = 'An old spending permission could be missed, because public servers forget them after about 7 days. It ends by itself after about 180 days at most. If you know that there is none, say so';
 
@@ -240,24 +291,28 @@ async function livingPeople(chain, { address, contract, owner, guardians, bridge
   }));
 }
 
-/** Other assets of the same issuer, also those that it only sells. The lock ends them too. */
-async function otherAssets(chain, asset, sales) {
-  const codes = new Set(sales.filter((s) => s.selling.issuer === asset.getIssuer()).map((s) => s.selling.code));
+/**
+ * Other assets of the same issuer, also those that it only sells. The lock ends
+ * them too. Anybody can open a trust line to a name that the issuer never used, so
+ * one of which nothing exists is not `used`.
+ */
+async function otherAssets(chain, asset, sales, { changedAt }) {
+  await chain.caughtUp(changedAt);
+  const codes = new Map(sales.filter((s) => s.selling.issuer === asset.getIssuer()).map((s) => [s.selling.code, true]));
   let page = await chain.patiently(() => chain.horizon.assets().forIssuer(asset.getIssuer()).limit(200).call());
   for (;;) {
-    page.records.forEach((r) => codes.add(r.asset_code));
+    page.records.forEach((r) => codes.set(r.asset_code, codes.has(r.asset_code) || inExistence(r) > 0n));
     if (page.records.length < 200) break;
     const last = page;
     page = await chain.patiently(() => last.next());
   }
   codes.delete(asset.code);
-  return [...codes].map((code) => new Asset(code, asset.getIssuer()));
+  return [...codes].map(([code, used]) => Object.assign(new Asset(code, asset.getIssuer()), { used }));
 }
 
 async function checkOthers(chain, others, { acceptOthers, acceptUnknown }) {
-  if (!others.length) return;
-  const names = others.map((o) => o.code).join(', ');
-  if (!acceptOthers) refuse(`The same issuer also made ${names}. The lock ends them for good: nobody could mint them any more. If you want that, say so`);
+  const names = others.filter((o) => o.used).map((o) => o.code).join(', ');
+  if (names && !acceptOthers) refuse(`The same issuer also made ${names}. The lock ends them for good: nobody could mint them any more. If you want that, say so`);
   await Promise.all(others.map(async (other) => {
     const [admin, { complete }] = await Promise.all([
       ask(chain, other.contractId(chain.network.passphrase), 'admin'), openAllowances(chain, other, other.getIssuer()),
@@ -265,7 +320,7 @@ async function checkOthers(chain, others, { acceptOthers, acceptUnknown }) {
     if (admin && admin !== other.getIssuer()) {
       refuse(`${other.code} of the same issuer could still be printed after the lock, because ${admin} is the admin of its token contract`);
     }
-    if (!complete && !acceptUnknown) refuse(OLD_PERMISSION);
+    if (other.used && !complete && !acceptUnknown) refuse(OLD_PERMISSION);
   }));
 }
 
