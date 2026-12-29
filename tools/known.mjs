@@ -6,7 +6,7 @@
 // next to them. We know what this code is used for. We did not audit it.
 export const KNOWN = {
   // This repository. `npm test` compares it with artifacts/drawbridge.wasm.
-  '2cd35f5054be4394562ec43e74b276dc59d71433e991e338ace78114789201c3': 'Drawbridge',
+  '62f2835d6a2ca3ef135dce7e28fe8170070439041c9fe6f97b06bcd114e25cce': 'Drawbridge',
   'c5ae4c42385931e52caecd6061ffcfdeda189655f2f4062bddcfada20d77df15': 'Demo bridge',
   // Admins of classic assets
   aba81900bc82d24a6f5b66a6fee775bc51543f91dc89e824bd96ffcf3879dba1: 'Circle, admin of USDC and EURC',

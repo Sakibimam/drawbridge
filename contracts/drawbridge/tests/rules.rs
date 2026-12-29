@@ -269,7 +269,8 @@ fn unsafe_setups_are_refused() {
     );
     assert!(!deploy(token, &three, 0, WAIT, 1), "no window");
     assert!(!deploy(token, &three, 25, WAIT, 1), "uneven window");
-    assert!(!deploy(token, &three, DAY, 0, 1), "no wait");
+    assert!(!deploy(token, &three, DAY, WAIT - 1, 1), "no real wait");
+    assert!(!deploy(token, &three, 24, WAIT, 1), "no real window");
     assert!(!deploy(token, &three, DAY, 31 * DAY, 1), "endless wait");
     assert!(!deploy(token, &three, DAY, WAIT, -1), "negative limit");
     let with = |last: &Address| vec![&w.env, someone(), last.clone()];

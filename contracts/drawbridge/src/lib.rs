@@ -11,7 +11,8 @@
 //!    approval it is released only when it fits. If everybody sleeps, a hacked
 //!    bridge gets its limit per window and no more.
 //! 4. **Stopping is instant, allowing waits.** Each guardian can stop anything
-//!    that waits, and can create nothing.
+//!    that waits, and can create nothing. The one exception is replacing the
+//!    guardians: one can slow it down, most of them can stop it.
 //! 5. **Cancelling a mint pauses its bridge.** Nobody forges just one message.
 //!    What still arrives is held, so no honest transfer is lost.
 //!
@@ -32,7 +33,11 @@ use soroban_sdk::{
 };
 
 const DAY: u64 = 86_400;
+/// Shorter waits would give guardians no real chance to react.
+const MIN_WAIT: u64 = 3_600;
 const MAX_WAIT: u64 = 30 * DAY;
+/// Replacing the guardians takes this many waits if one of them objects.
+const DISPUTED: u64 = 7;
 /// How long a proposal can be applied once it is ready.
 const GRACE: u64 = 7 * DAY;
 /// About 30 days of ledgers. Entries that expire are archived, not lost.
@@ -82,11 +87,10 @@ impl Drawbridge {
         {
             return Err(Error::NotAnAsset);
         }
-        if window == 0
+        if window < MIN_WAIT
             || !window.is_multiple_of(meter::BUCKETS)
             || window > MAX_WAIT
-            || wait == 0
-            || wait > MAX_WAIT
+            || !(MIN_WAIT..=MAX_WAIT).contains(&wait)
         {
             return Err(Error::BadConfig);
         }
@@ -179,6 +183,10 @@ impl Drawbridge {
     /// paused, so honest transfers need not wait for it.
     pub fn approve(env: Env, id: u32) -> Result<u64, Error> {
         let mut hold = owned(&env, id)?;
+        // Otherwise the wait could be over before anybody relies on Drawbridge.
+        if !in_control(&env, &config(&env)) {
+            return Err(Error::NotInControl);
+        }
         if hold.state == State::Cancelled {
             return Err(Error::Cancelled);
         }
@@ -196,11 +204,15 @@ impl Drawbridge {
         if hold.state == State::Released {
             return Err(Error::Released);
         }
-        let lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
+        let mut lane = lane(&env, &hold.bridge).ok_or(Error::NotABridge)?;
         // A bridge that is paused already keeps its approvals, so that forged
         // mints can be cancelled one by one next to approved honest ones.
         if lane.meter.limit > 0 {
             cut(&env, hold.bridge.clone(), lane, 0);
+        } else {
+            // Proposals to open it again are void all the same.
+            lane.changes += 1;
+            write(&env, &Key::Lane(hold.bridge.clone()), &lane);
         }
         hold.state = State::Cancelled;
         write(&env, &Key::Hold(id), &hold);
@@ -264,15 +276,16 @@ impl Drawbridge {
         let key = Key::Proposal(id);
         let proposal: Proposal = read(&env, &key).ok_or(Error::NoSuchProposal)?;
         let now = env.ledger().timestamp();
-        if now < proposal.ready_at {
-            return Err(Error::TooEarly);
-        }
-        if now > proposal.expires_at {
-            return Err(Error::Expired);
-        }
         let mut config = config(&env);
         if stopped(&env, &config, id, &proposal.change) {
             return Err(Error::Stopped);
+        }
+        let delay = delay(&env, &config, id, &proposal.change);
+        if now < proposal.ready_at + delay {
+            return Err(Error::TooEarly);
+        }
+        if now > proposal.expires_at + delay {
+            return Err(Error::Expired);
         }
         match proposal.change {
             Change::Limit(bridge, limit) => {
@@ -293,7 +306,18 @@ impl Drawbridge {
                 // Approved mints go on. The guardians before saw those.
                 void(&env, count(&env, &Key::Proposals));
             }
-            Change::HandOver(address) => asset(&env, &config).set_admin(&address),
+            Change::HandOver(address) => {
+                // An account has to sign, so a wrong address cannot take it. Most
+                // contracts could not, so for them this is up to the owner.
+                if !matches!(
+                    address.executable(),
+                    Some(Executable::Wasm(_) | Executable::StellarAsset)
+                ) {
+                    address.require_auth();
+                }
+                void(&env, count(&env, &Key::Proposals));
+                asset(&env, &config).set_admin(&address);
+            }
         }
         env.storage().persistent().remove(&key);
         Applied { id }.publish(&env);
@@ -303,7 +327,8 @@ impl Drawbridge {
     /// Says no to a proposal and to all proposals before it, so a flood of them
     /// needs one answer. The owner's no and any guardian's no are enough, with
     /// one exception: replacing the guardians is stopped only by most of them.
-    /// Otherwise a stolen guardian key could keep its place for ever.
+    /// Otherwise a stolen guardian key could keep its place for ever. One no
+    /// makes it take seven waits, which is time to wake the others.
     pub fn object(env: Env, by: Address, up_to: u32) -> Result<(), Error> {
         require_in_charge(&env, &by)?;
         if up_to == 0 || up_to > count(&env, &Key::Proposals) {
@@ -391,8 +416,15 @@ impl Drawbridge {
 
     /// `None` if it was applied or stopped.
     pub fn proposal(env: Env, id: u32) -> Option<Proposal> {
-        let proposal: Proposal = read(&env, &Key::Proposal(id))?;
-        (!stopped(&env, &config(&env), id, &proposal.change)).then_some(proposal)
+        let mut proposal: Proposal = read(&env, &Key::Proposal(id))?;
+        let config = config(&env);
+        if stopped(&env, &config, id, &proposal.change) {
+            return None;
+        }
+        let delay = delay(&env, &config, id, &proposal.change);
+        proposal.ready_at += delay;
+        proposal.expires_at += delay;
+        Some(proposal)
     }
 
     /// How many proposals were ever made. Ids run from 1 to this.
@@ -554,6 +586,10 @@ fn raise(env: &Env, config: &Config, bridge: Address, limit: i128) -> Result<(),
 }
 
 fn propose(env: &Env, config: &Config, change: Change) -> Result<u32, Error> {
+    // Otherwise the wait could be over before anybody relies on Drawbridge.
+    if !in_control(env, config) {
+        return Err(Error::NotInControl);
+    }
     let changes = match &change {
         Change::Limit(_, limit) if *limit < 0 => return Err(Error::BadAmount),
         Change::Limit(bridge, _) => changes(env, bridge),
@@ -615,17 +651,29 @@ fn appoint(env: &Env, config: &mut Config, guardians: Vec<Address>) -> Result<()
     Ok(())
 }
 
-fn stopped(env: &Env, config: &Config, id: u32, change: &Change) -> bool {
-    let against = config
+/// How many guardians are against a proposal.
+fn against(env: &Env, config: &Config, id: u32) -> u32 {
+    config
         .guardians
         .iter()
         .filter(|g| read::<u32>(env, &Key::Objected(g.clone())).is_some_and(|up_to| up_to >= id))
-        .count() as u32;
+        .count() as u32
+}
+
+/// Extra time that an objection buys.
+fn delay(env: &Env, config: &Config, id: u32, change: &Change) -> u64 {
+    match change {
+        Change::Guardians(_) if against(env, config, id) > 0 => (DISPUTED - 1) * config.wait,
+        _ => 0,
+    }
+}
+
+fn stopped(env: &Env, config: &Config, id: u32, change: &Change) -> bool {
     let enough = match change {
         Change::Guardians(_) => config.guardians.len() / 2 + 1,
         _ => 1,
     };
-    id <= count(env, &Key::Void) || against >= enough
+    id <= count(env, &Key::Void) || against(env, config, id) >= enough
 }
 
 fn void(env: &Env, up_to: u32) {

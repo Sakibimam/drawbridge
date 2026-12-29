@@ -191,6 +191,9 @@ fn a_stolen_guardian_key_cannot_keep_its_place() {
     w.gate.object(&w.guardian, &raise);
     w.wait(WAIT);
     assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Stopped)));
+    // Its objection makes this take seven waits, and no longer.
+    assert_eq!(w.gate.try_apply(&replace), Err(Ok(Error::TooEarly)));
+    w.wait(6 * WAIT);
     w.gate.apply(&replace);
     // Nothing from before survives a change of guardians.
     assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Stopped)));
@@ -517,4 +520,62 @@ fn a_pause_by_proposal_voids_as_much_as_any_other() {
     w.gate.apply(&pause);
     assert_eq!(w.gate.try_release(&1), Err(Ok(Error::BridgeClosed)));
     assert_eq!(w.gate.try_apply(&raise), Err(Ok(Error::Outdated)));
+}
+
+/// The other guardians get seven waits to wake up, not one.
+#[test]
+fn one_guardian_buys_time_against_a_stolen_owner_key() {
+    let w = World::new();
+    let mine = vec![&w.env, Address::generate(&w.env), Address::generate(&w.env)];
+    let id = w.gate.propose(&Change::Guardians(mine));
+    let said = w.gate.proposal(&id).unwrap().ready_at;
+    w.gate.object(&w.guardian, &id);
+    assert_eq!(w.gate.proposal(&id).unwrap().ready_at, said + 6 * WAIT);
+    w.wait(7 * WAIT - 1);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::TooEarly)));
+    w.gate.object(&w.others[0], &id);
+    w.wait(1);
+    assert_eq!(w.gate.try_apply(&id), Err(Ok(Error::Stopped)));
+}
+
+/// Nothing may ripen in secret and be used the moment Drawbridge takes over.
+#[test]
+fn nothing_risky_can_be_prepared_before_control() {
+    let w = World::before_control();
+    let refused = Err(Ok(Error::NotInControl));
+    let bridge = &w.axelar.address;
+    assert_eq!(w.gate.try_mint_from(bridge, &w.holder, &FORGED), refused);
+    for change in [
+        Change::HandOver(w.holder.clone()),
+        Change::Limit(bridge.clone(), FORGED),
+        Change::Owner(w.holder.clone()),
+    ] {
+        assert_eq!(w.gate.try_propose(&change), Err(Ok(Error::NotInControl)));
+    }
+}
+
+#[test]
+fn a_cancel_on_a_paused_bridge_voids_proposals_to_open_it() {
+    let w = World::new();
+    w.axelar(FORGED);
+    w.axelar(FORGED);
+    w.gate.cancel(&w.guardian, &1);
+    let open = w.gate.set_limit(&w.axelar.address, &LIMIT).unwrap();
+    w.gate.cancel(&w.guardian, &2);
+    w.wait(WAIT);
+    assert_eq!(w.gate.try_apply(&open), Err(Ok(Error::Outdated)));
+}
+
+#[test]
+fn an_account_has_to_accept_the_asset() {
+    let w = World::new();
+    let account = Address::from_str(
+        &w.env,
+        "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+    );
+    let id = w.gate.propose(&Change::HandOver(account));
+    w.wait(WAIT);
+    w.env.set_auths(&[]);
+    assert!(w.gate.try_apply(&id).is_err());
+    assert!(w.gate.in_control());
 }

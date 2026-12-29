@@ -246,14 +246,65 @@ async function drawbridge(me) {
         who: bridge,
       };
   }));
-  const who = await whoIs(chain, config.owner);
-  return [...paths, {
+  const [who, pending] = await Promise.all([whoIs(chain, config.owner), waiting(me)]);
+  return [...paths, ...pending, {
     id: 'new-minter',
     name: 'Adding another minter',
     state: 'delayed',
-    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait).replace(/^(?=[a-z])/, 'one ')} in public, and any of ${config.guardians.length} guardians can stop it.`,
+    text: `The owner, ${who.text}, can propose it, raise a limit or let a held mint pass. Each of these waits ${duration(config.wait).replace(/^(?=[a-z])/, 'one ')} in public, and any of ${config.guardians.length} guardians can stop it. The owner can also ask to replace the guardians, which most of them together can stop.`,
     who: config.owner,
   }];
+}
+
+const MOST_HOLDS = 4000;
+const clock = (seconds) => new Date(Number(seconds) * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** What the owner has started already: approved mints and proposed changes. */
+async function waiting({ chain, id, ctx }) {
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const [holds, proposals] = await Promise.all(['held_count', 'proposal_count'].map((name) => ask(chain, id, name)));
+  const read = async (name, count, most) => (await entriesOf(chain, id,
+    Array.from({ length: Math.min(count, most) }, (_, i) => list(symbol(name), arg.u32(count - i)))))
+    .map(([[, number], value]) => ({ number, ...value }));
+  const [stored, changes] = await Promise.all([read('Hold', holds, MOST_HOLDS), read('Proposal', proposals, MOST_HOLDS)]);
+  const paths = [];
+  if (Math.max(holds, proposals) > MOST_HOLDS) {
+    paths.push({ id: 'waiting', name: 'Older held mints and proposals', state: 'unknown', text: 'There are too many to read them all.' });
+  }
+  const approved = stored.filter((hold) => hold.state[0] === 'Approved');
+  const alive = changes.filter((change) => change.expires_at + 30n * 86_400n * 7n > now);
+  await Promise.all([
+    ...approved.map(async ({ number, amount, to }) => {
+      const [state, from] = await ask(chain, id, 'outlook', arg.u32(number)) ?? [];
+      if (state !== 'From') return;
+      paths.push({
+        id: 'approved-mint',
+        name: 'A large mint that the owner approved',
+        state: from > now ? 'delayed' : 'capped',
+        most: { amount },
+        text: `${units(amount, ctx.decimals)} ${ctx.code} for ${short(to)}. ${from > now ? `It can be created from ${clock(from)}, unless a guardian cancels it.` : 'Anybody can create it now.'}`,
+      });
+    }),
+    ...alive.map(async ({ number }) => {
+      const proposal = await ask(chain, id, 'proposal', arg.u32(number));
+      if (!proposal || proposal.expires_at < now) return;
+      const [kind, ...values] = proposal.change;
+      const what = {
+        Limit: () => `The limit of ${short(values[0])} becomes ${units(values[1], ctx.decimals)} ${ctx.code}.`,
+        Owner: () => `${short(values[0])} becomes the owner.`,
+        Guardians: () => 'All guardians are replaced.',
+        HandOver: () => `${short(values[0])} becomes the admin, and Drawbridge protects nothing any more.`,
+      }[kind]();
+      const ready = proposal.ready_at <= now;
+      paths.push({
+        id: 'proposal',
+        name: 'A change that the owner proposed',
+        state: ready ? 'open' : 'delayed',
+        text: `${what} ${ready ? 'It can be applied now.' : `It can be applied from ${clock(proposal.ready_at)}, unless guardians object.`}`,
+      });
+    }),
+  ]);
+  return paths;
 }
 
 const ceiling = ({ id }) => ({
