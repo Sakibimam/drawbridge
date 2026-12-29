@@ -91,10 +91,11 @@ The contract is in [`contracts/drawbridge/src`](contracts/drawbridge/src). The a
 
 ## How we tried to break it
 
-We had AI agents that had not seen the code before attack the contract, the setup, the checker and the page, and we fixed what they proved. Two examples:
+We had AI agents that had not seen the code before attack the contract, the setup, the checker and the page. We fixed what they proved and sent new ones. What they broke:
 
-- The checker once said "There is no way to print" about a token whose admin account could be used with a secret word, and about one whose bridge had a limit that one key could lift. Those tokens are still on testnet, and `npm run test:check` asks about them each time.
-- The setup once locked an issuer for good after somebody named that issuer as the owner. `npm run test:setup` tries that and four other mistakes.
+- **The checker said "There is no way to print" about tokens that they then printed.** They used real bridge code with hostile settings: an owner who had offered the contract to somebody else, a chain of roles, an admin account that a secret word can sign for. So the rule changed. For a contract that somebody else controls, finding only locked people now means "we cannot tell", never "closed". 27 such tokens are still on testnet, and `npm run test:check` asks about them all.
+- **The setup locked issuers with nobody, or the wrong person, in charge.** `npm run test:setup` tries ten of these mistakes. All are refused before the issuer is locked.
+- **In the contract, nobody got more than the limit out.** They did find honest transfers that waited for ever, and an expired change that came back to life. Those are tests in [`attacks.rs`](contracts/drawbridge/tests/attacks.rs) now.
 
 [`random.rs`](contracts/drawbridge/tests/random.rs) plays months of random mints and changes against the limits. It checks them by their plain definition, without the contract's own code.
 
@@ -108,13 +109,13 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 
 | What happened | Transaction |
 | --- | --- |
-| Issuer key can mint before the lock | [see it](https://stellar.expert/explorer/testnet/tx/cce3966b0a0658c0fd23e25b3b2d2f3451b9d37b6d28e678c5a736395d012842) |
-| Issuer locked | [see it](https://stellar.expert/explorer/testnet/tx/f4af2a3a73929ccc2e93881fe21e0c3f7b22ed54b3eb6e86297c0357b8d7f4f9) |
-| Linked on Axelar | [see it](https://stellar.expert/explorer/testnet/tx/7a1eb7cf8e0284ca1f74a0c5bbc8e15e190af423a9d3c69aed3b74d01fc883e4) |
-| 5 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/8e6c50ff624dad3c20d17ef0c6c93e56e43bc85e32e75783e15567ddb29ffdf1) |
-| 150 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/a480e0f5ef3691b37ee3afeda7e55db61004918328d78e3bd1189cde111e2aac) |
-| 5 SAFE minted | [see it](https://stellar.expert/explorer/testnet/tx/fecc7b8da817688ba6f091806ed7550e93bcbcfac4631e052ded1471540e26e1) |
-| 150 SAFE held | [see it](https://stellar.expert/explorer/testnet/tx/57341a4bd1567dbbc321669f9635b11eec87bac53c99fc83dccd888a48ecf9ee) |
+| Issuer key can mint before the lock | [see it](https://stellar.expert/explorer/testnet/tx/b476028af11720d9a45cdd13ada7112d0d580006c155198a4c5125adc896897c) |
+| Issuer locked | [see it](https://stellar.expert/explorer/testnet/tx/9220fddc5eaec7e670078ef57f70124babcdf0c7f412e80b7268991740581136) |
+| Linked on Axelar | [see it](https://stellar.expert/explorer/testnet/tx/9d7ee9b911fc1d0aea4b1087b47dc32b3d7e3255fd0d966285c307298046c95c) |
+| 5 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/589cea398af7d078376f2c80128059d01acae88391577b550cd11fe55fc5d069) |
+| 150 SAFE sent over Axelar | [see it](https://stellar.expert/explorer/testnet/tx/826a8ff5465c608956778175bd3beda5bce62ada47569ec6080eff20371cb56e) |
+| 5 SAFE minted | [see it](https://stellar.expert/explorer/testnet/tx/bbeaca029ce11e44d42720060935321c7c71bcae9c5f58d4cc25a90243d94a8a) |
+| 150 SAFE held | [see it](https://stellar.expert/explorer/testnet/tx/ef703b384d561743dc1f974f4b71b62998249e2b7e8dca505170b8076495c3cc) |
 
 ## Who did this before us
 
@@ -149,12 +150,12 @@ This only reads testnet. It compares the deployed code with `artifacts/`, runs t
 ## Work on it
 
 ```
-npm test                 # 55 contract tests and 18 tool tests, needs Rust 1.97
-npm run test:check       # the checker against every trap on testnet
+npm test                 # 55 contract tests and 19 tool tests, needs Rust 1.97
+npm run test:check       # the checker against 27 tokens on testnet that try to fool it
 npm run test:lock        # the whole demo without the page, about 100 seconds
 npm run test:setup       # mistakes that the setup has to refuse
 npm run test:resume      # the setup with lost requests, broken off after each step
-npm run close -- CODE:ISSUER ...   # the setup for your own testnet token
+npm run close -- CODE:ISSUER ...   # the setup for your own testnet token, see tools/close.mjs
 npm run survey           # the mainnet counts, reads only, about half an hour
 npm run build:contracts  # needs the target wasm32v1-none
 npm run deploy:demo      # your own copy of the demo, about 3 minutes
