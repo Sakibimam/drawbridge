@@ -2,6 +2,40 @@
 
 Drawbridge has not been audited by a third party. It runs on testnet only, and the tools refuse to send transactions to mainnet.
 
+## The co-signer
+
+### What holds, and against whom
+
+| Who is hacked | What the thief gets |
+| --- | --- |
+| The bridge's key | Nothing without a real deposit. A deposit pays once, its own amount, to its own receiver |
+| The bridge's servers, also those that check deposits | The same. Drawbridge reads the other chain itself |
+| The co-signer's server | Nothing alone. The network wants a second key, and the co-signer has one |
+| The server that the co-signer reads the other chain from | With the bridge's key as well: up to one daily limit, and three in a week. The rest waits for the owner |
+| Two of the three keys | Everything. No limit applies, because the network counts signatures and nothing else |
+
+The limits are enforced by the co-signer, which follows the contract. The contract cannot stop a payment that two keys signed. It makes sure that everybody can see it: `npm run audit` finds any payment that the rulebook did not allow.
+
+### How it fails
+
+- **It cannot reach a chain.** Nothing is signed, and the bridge can ask again.
+- **An answer gets lost.** The same transaction can be signed again. Another one for the same deposit is signed only after the first ended and is not on the ledger.
+- **It is down for good.** The bridge's key and the backup key pay, and can remove the co-signer's key.
+
+### Known limitations
+
+- The reader for deposits trusts one Horizon server for each chain. A bridge that runs this for real should use its own.
+- An approval by the owner lets a payout pass the limit at once. The deposit still has to be real.
+- The audit starts at the last time that the keys were set to two of three. Somebody with two keys could set them again and hide what was before. The ledger still shows it.
+- The rulebook's code is recognised by its hash. A contract could have been given false entries before it got that code. For your own wallet, create the rulebook with `npm run protect`.
+- A contract that the wallet allowed to spend before the protection can still spend. The setup checks for open offers and other keys, not for that.
+- One deposit in one transaction. Receivers have to be plain accounts, so an exchange that needs a memo cannot be paid directly.
+- The page in the browser makes its own test keys. It is a demo and no place for real ones.
+
+## Tokens that bridges print
+
+The rest of this page is about [the other half of Drawbridge](tokens.md).
+
 ## Guarantees
 
 - No bridge can mint more than its limit in any window, or three limits in any seven windows, without an approval by the owner.
@@ -31,7 +65,7 @@ The checker says "closed" only when that is proven. In every other case it says 
 
 ## Testing
 
-- **Unit and property tests.** 65 contract tests. [`random.rs`](../contracts/drawbridge/tests/random.rs) plays months of random mints and changes, and checks the limits by their plain definition.
+- **Unit and property tests.** 65 contract tests for this half and 37 for the rulebook. [`random.rs`](../contracts/drawbridge/tests/random.rs) plays months of random mints and changes, and checks the limits by their plain definition.
 - **Testnet suites.** 29 assets that are built to fool the checker, 28 setups, and a setup that is interrupted after every step.
 - **Adversarial review.** The contracts, the setup, the checker and the app went through several rounds of AI-assisted attacks. Reproduced findings were fixed, and the regressions are part of the suites above.
 
@@ -44,7 +78,6 @@ The checker says "closed" only when that is proven. In every other case it says 
 - The owner can freeze and claw back, if the issuer enabled those powers before the lock.
 - A mint over the limit to a contract, including a contract wallet, is refused instead of held. The bridge can send it again when there is room.
 - Bridge transfers that also call a contract are untested.
-- Assets that a bridge keeps in its own vault are not protected.
 - The checker cannot see limits on other chains, agreements off the ledger, or several people behind one key. Spending permissions older than about seven days are reported as "we cannot tell", unless the issuer has been silent for half a year.
 - The setup finds other assets of the same issuer in a public list. One that nobody holds, and whose contract is archived, could be missing there. This is untested.
 
