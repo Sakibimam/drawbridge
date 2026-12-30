@@ -32,6 +32,8 @@
     "test:resume": "node tools/test-resume.mjs",
     "test:lock": "node tools/test-lock.mjs",
     "test:cosigner": "node tools/test-cosigner.mjs",
+    "test:lost": "node tools/test-lost.mjs",
+    "test:permission": "node tools/test-permission.mjs",
     "test:server": "node tools/test-server.mjs",
     "protect": "node tools/protect.mjs",
     "cosigner": "node cosigner/server.mjs",
