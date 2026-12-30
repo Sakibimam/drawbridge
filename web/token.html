@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drawbridge: how many ways can someone print your token?</title>
-<meta name="description" content="Paste any Stellar token and see every way to print it, how much, and who can. Then close the doors.">
+<title>Drawbridge: who can make more of your token?</title>
+<meta name="description" content="Check any Stellar token and see who can make more of it, and how much.">
 <meta name="theme-color" content="#d5e1e3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-  <nav><a class="name" href="./index.html">Drawbridge</a> <a href="./proof.html">Check a wallet</a> <a href="./token.html" aria-current="page">Check a token</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
-  <h1>How many ways can someone print your token?</h1>
-  <p class="lead">And how much before anything stops them? Check any token on Stellar.</p>
+  <nav><a class="name" href="./index.html">Drawbridge</a> <a href="./index.html#how">How it works</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+  <h1>Who can make more of your token?</h1>
+  <p class="lead">If somebody can make as many as they like, yours can lose its value. Check any token on Stellar.</p>
   <form id="ask" role="search">
-    <label for="asset">Token name, CODE:ISSUER or contract address</label>
+    <label for="asset">Name or address of the token</label>
     <div class="field">
       <input id="asset" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="USDC">
       <button>Check</button>
@@ -59,6 +59,8 @@
     <p id="found"></p>
     <p>Bridges are the larger question. Several bridged tokens have no limit set on Stellar, and others have one that is larger than everything that exists. Limits on other chains may still apply.</p>
 
+    <details class="more-about">
+    <summary>For people who run a bridge</summary>
     <h2>With a real bridge</h2>
     <p>The hacked bridge above is our own demo contract. This one is not: the SAFE token is connected to Axelar's testnet, whose code we did not change. It sends one coin to Axelar and back to Stellar.</p>
     <button id="axelar-act" type="button">Send 1 SAFE through Axelar</button>
@@ -95,8 +97,10 @@
 
     <h2>Contracts on testnet</h2>
     <ul id="contracts"></ul>
+    </details>
   </section>
 </main>
+<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html" aria-current="page">Also from us: who can make more of a token?</a></footer>
 <script type="module" src="./token.js"></script>
 </body>
 </html>
