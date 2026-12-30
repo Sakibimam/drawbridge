@@ -4,11 +4,11 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-0f414b)
 
-**No deposit, no payout. Drawbridge is the second key for the wallet of a bridge.**
+**Steal the key. Get nothing.**
 
-A bridge takes your money on one blockchain and pays it out on another. Whoever steals the key of its wallet can empty it.
+A crypto bridge moves money from one blockchain to another. All that money sits in one wallet, and one stolen key can empty it.
 
-With Drawbridge the wallet needs two signatures. Drawbridge gives the second one only when it finds a real deposit on the other chain, for exactly this receiver and this amount. The money stays in the bridge's own wallet.
+Drawbridge adds a second key. It only turns when a customer really paid in, the same amount for the same person. The money stays in the bridge's own wallet.
 
 ![A robbed bridge, and the same bridge with Drawbridge](docs/demo.png)
 
@@ -25,11 +25,17 @@ npm start
 
 The app opens at `http://localhost:5173`. In about two minutes, with real transactions on two test networks:
 
-1. **Rob the bridge.** One stolen key takes 500,000 coins in one payment.
+1. **Steal the money.** One stolen key takes 500,000 coins in one payment.
 2. **Add the second key.** One transaction. The money does not move.
-3. **Rob it again.** The stolen key alone, a made-up deposit and a tiny real deposit are all refused.
-4. **Send 250 as a customer.** An honest deposit on one network is paid out on the other.
-5. **Send 5,000 as a customer.** The deposit is real, but over the daily limit. It waits until you approve or cancel it.
+3. **Steal again.** The stolen key alone, a made-up customer payment and a tiny real one are all refused.
+4. **Pay in as a customer.** An honest payment on one network is paid out on the other.
+5. **Try a very large payment.** It is real, but over the daily limit. It waits until you let it go or stop it.
+
+Balances, keys, limits and answers on the page are read from the networks. The amounts of the demo are set in [`cosigner/demo.mjs`](cosigner/demo.mjs) and [`web/story.js`](web/story.js). The browser makes test keys and plays all sides.
+
+### Put it online
+
+Import the repository [on Vercel](https://vercel.com/new) and press Deploy. [`vercel.json`](vercel.json) holds all settings, and there is nothing to fill in. The page needs no server and no secrets.
 
 ## Why
 
@@ -143,7 +149,7 @@ Contract work needs Rust 1.97 with the target `wasm32v1-none`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | 102 contract tests and 49 tests of the tools and the co-signer |
+| `npm test` | 102 contract tests and 52 tests of the tools and the co-signer |
 | `npm run test:cosigner` | Robs and protects a bridge between two test networks, about two minutes |
 | `npm run test:lost`, `npm run test:permission` | A payout that got lost, and a theft with an old spending permission |
 | `npm run test:server` | The commands above, with real files and a running server |
