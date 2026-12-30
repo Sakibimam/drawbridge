@@ -23,7 +23,7 @@
     "prove": "node tools/prove.mjs",
     "check": "node tools/scan.mjs",
     "close": "node tools/close.mjs",
-    "test": "cargo test && node --test tools/*.test.mjs",
+    "test": "cargo test && node --test tools/*.test.mjs cosigner/*.test.mjs",
     "ways": "node tools/ways.mjs",
     "survey": "node tools/survey.mjs",
     "test:check": "node tools/test-check.mjs",
