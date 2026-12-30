@@ -52,6 +52,7 @@ function tell(step, title, text, proof) {
     parts.push(line);
   }
   $('#told').replaceChildren(...parts);
+  if ($('#steps').getBoundingClientRect().top < 0) $('#steps').scrollIntoView({ behavior: 'smooth' });
 }
 
 /** Adds one line to the list of transactions. */
@@ -76,6 +77,7 @@ function offer(...choices) {
       try {
         const next = await action();
         wait('');
+        if ($('#steps').hidden) $('#wait').textContent = invitation;
         if (next) queueMicrotask(() => offer(...next));
       } catch (error) {
         console.error(error);
@@ -167,7 +169,8 @@ async function protectIt() {
   remember(w.rulebook.contract);
   stage.classList.add('fixed');
   move();
-  await Promise.all([count(), showKeys()]);
+  await count();
+  await showKeys();
   const proof = chain.link(w.protection);
   record('The wallet gets its second key', proof);
   tell(2, 'Now it takes two keys', 'The bridge has one key and Drawbridge has the other. The money did not move. You still have the stolen key, so try again.', ['See the new keys on Stellar', proof]);
@@ -183,11 +186,13 @@ const WHY = {
 async function attempt({ amount, deposit, paidIn }) {
   const order = { to: w.thief.publicKey(), amount, deposit };
   slips($('#slips'), { paidIn, wantsOut: thief(amount) });
+  $('#slips').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   try {
     if (deposit) await payOut(chain, w, order);
     else await chain.submit(await writePayout(chain, w, order));
   } catch (error) {
-    if (error.name !== 'Refused' && error.name !== 'No') throw error;
+    // Only these two are an answer. Anything else is a network that has a problem.
+    if (error.name !== 'No' && !(error.name === 'Refused' && error.message.includes('txBadAuth'))) throw error;
     const verdict = error.name === 'Refused' ? 'The second key is missing. Refused.' : WHY[error.code] ?? `${error.message}. Refused.`;
     slips($('#slips'), { paidIn, wantsOut: thief(amount), verdict, tone: 'no' });
     await new Promise((next) => { setTimeout(next, 1_800); });
@@ -210,7 +215,7 @@ async function stealAgain() {
   await attempt({ amount, deposit: w.tiny, paidIn: { amount: units(MIST), who: 'by the thief' } });
   await count();
   if ($('#thief-has').textContent !== before) throw new Error('The thief has more than before');
-  record('The tiny payment that did not help', other.link(w.tiny));
+  record('The tiny payment that did not help, on the other test network', other.link(w.tiny));
   tell(3, 'Three tries, nothing stolen', 'The stolen key alone failed. A made-up payment failed. A tiny real payment failed too, because the amounts were different.');
   return [['Pay in as a customer', honest]];
 }
@@ -252,6 +257,7 @@ async function honest() {
   move();
   move('waiting', units(HONEST));
   slips($('#slips'), { paidIn: customer(HONEST, 'by'), wantsOut: customer(HONEST, 'to') });
+  $('#slips').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   wait(`A customer pays in ${units(HONEST)} on the other blockchain.`);
   const one = await order('order', HONEST);
   wait('Drawbridge looks for that payment.');
@@ -262,7 +268,7 @@ async function honest() {
   });
   await count();
   const proof = await paidTx(one);
-  record(`The customer pays in ${units(HONEST)}`, other.link(one.deposit));
+  record(`The customer pays in ${units(HONEST)} on the other test network`, other.link(one.deposit));
   record(`The customer gets ${units(HONEST)}`, proof);
   tell(4, 'The customer got paid', `They paid in ${units(HONEST)}. Drawbridge found it, the amounts matched, and the second key turned. That is the whole idea: no payment in, no payment out.`, ['See the payment on Stellar', proof]);
   return [['Try a very large payment', large], again];
@@ -281,7 +287,7 @@ async function large() {
   slips($('#slips'), {
     paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'They match, but it is over the daily limit. Waiting.', tone: 'late',
   });
-  record(`Another customer payment of ${units(LARGE)}`, other.link(one.deposit));
+  record(`The customer pays in ${units(LARGE)} on the other test network`, other.link(one.deposit));
   tell(5, 'This one waits for you', `A customer really paid in ${units(LARGE)}, but only ${units(limit)} may leave in a day. You own this bridge. What do you say?`);
   return [['Let it go', approve], ['Stop it', cancel, true]];
 }
@@ -342,7 +348,6 @@ async function restart() {
   stage.classList.remove('fixed');
   tempt();
   wake();
-  queueMicrotask(() => { $('#wait').textContent = invitation; });
   return [['Steal the money', steal]];
 }
 const again = ['Start again', restart, true];

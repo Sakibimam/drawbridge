@@ -180,6 +180,8 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 .slip .kind { font-weight: 600; }
 .slip .amount { font-size: clamp(1.35rem, 6vw, 1.9rem); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .slip.empty { background: #e4ebec; }
+#slips { scroll-margin: 1rem; }
+#steps { scroll-margin-top: 1rem; }
 #slips .answer { margin-top: 0.7rem; padding: 0.6rem 0.9rem 0.5rem; border-radius: 4px; font-weight: 800; font-size: 1.125rem; background: #b9cbce; }
 #slips .bad { background: var(--forged); color: #fff; }
 #slips .good { background: var(--passed); color: #fff; }
