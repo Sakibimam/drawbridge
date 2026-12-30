@@ -1,0 +1,188 @@
+//! The public rulebook for a wallet that pays out on behalf of a bridge.
+//!
+//! The wallet belongs to the bridge and needs two signatures. One is the
+//! bridge's, the other the co-signer's. Before the co-signer signs anything it
+//! has to ask here, so everybody can see what was allowed and why.
+//!
+//! 1. **One deposit pays once**, to one receiver and in one amount.
+//! 2. **All payouts together have a limit** in any rolling window.
+//! 3. **A payout over the limit is held, not refused.** The deposit behind it is
+//!    real, so its owner should get the money after a person looked at it.
+//!
+//! This contract never holds money and has no key to the wallet.
+#![no_std]
+
+#[path = "../../drawbridge/src/meter.rs"]
+mod meter;
+mod types;
+
+pub use meter::Meter;
+pub use types::*;
+
+use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Vec};
+
+const DAY: u64 = 86_400;
+const MIN_WAIT: u64 = 3_600;
+const MAX_WAIT: u64 = 30 * DAY;
+/// About 30 days of ledgers. Entries that expire are archived, not lost, so an
+/// old deposit can never be used again.
+const KEEP: u32 = 518_400;
+/// The limit can be used this many times in any seven windows, so that a thief
+/// who stays just under it is noticed.
+const WEEK: i128 = 3;
+const MAX_GUARDIANS: u32 = 9;
+
+#[contracttype]
+enum Key {
+    Config,
+    Meter,
+    Week,
+    Count,
+    Payout(Deposit),
+    /// The deposits in the order in which they were presented.
+    Nth(u32),
+}
+
+#[contract]
+pub struct Payouts;
+
+#[contractimpl]
+impl Payouts {
+    pub fn __constructor(env: Env, config: Config, limit: i128) -> Result<(), Error> {
+        if config.window < MIN_WAIT
+            || !config.window.is_multiple_of(meter::BUCKETS)
+            || config.window > MAX_WAIT
+            || !(MIN_WAIT..=MAX_WAIT).contains(&config.wait)
+            || config.guardians.is_empty()
+            || config.guardians.len() > MAX_GUARDIANS
+        {
+            return Err(Error::BadConfig);
+        }
+        if limit < 0 {
+            return Err(Error::BadAmount);
+        }
+        let mut roles = config.guardians.clone();
+        roles.push_back(config.owner.clone());
+        roles.push_back(config.cosigner.clone());
+        roles.push_back(config.wallet.clone());
+        for (i, role) in roles.iter().enumerate() {
+            if roles.first_index_of(&role) != Some(i as u32) {
+                return Err(Error::RoleConflict);
+            }
+        }
+        let store = env.storage().instance();
+        store.set(&Key::Config, &config);
+        store.set(&Key::Meter, &Meter::new(&env, limit));
+        store.set(&Key::Week, &Meter::new(&env, weekly(limit)?));
+        store.set(&Key::Count, &0u32);
+        Ok(())
+    }
+
+    /// The co-signer found this deposit and asks whether it may be paid out.
+    /// Asking again about the same payout changes nothing.
+    pub fn request(env: Env, deposit: Deposit, to: Address, amount: i128) -> Result<State, Error> {
+        let config = Self::config(env.clone());
+        config.cosigner.require_auth();
+        if amount <= 0 {
+            return Err(Error::BadAmount);
+        }
+        if to == config.wallet {
+            return Err(Error::RoleConflict);
+        }
+        if let Some(known) = Self::payout(env.clone(), deposit.clone()) {
+            return if known.to == to && known.amount == amount {
+                Ok(known.state)
+            } else {
+                Err(Error::DepositUsed)
+            };
+        }
+        let state = if charge(&env, &config, amount) {
+            State::Cleared
+        } else {
+            State::Held
+        };
+        let payout = Payout {
+            to,
+            amount,
+            asked_at: env.ledger().timestamp(),
+            state: state.clone(),
+        };
+        let count = Self::count(env.clone());
+        save(&env, &Key::Nth(count), &deposit);
+        save(&env, &Key::Payout(deposit), &payout);
+        let store = env.storage().instance();
+        store.set(&Key::Count, &(count + 1));
+        store.extend_ttl(KEEP / 2, KEEP);
+        Ok(state)
+    }
+
+    // ---- What everybody can read ---------------------------------------------
+
+    pub fn config(env: Env) -> Config {
+        env.storage().instance().get(&Key::Config).unwrap()
+    }
+
+    pub fn room(env: Env) -> Room {
+        let config = Self::config(env.clone());
+        let now = env.ledger().timestamp();
+        let (day, week) = meters(&env);
+        Room {
+            limit: day.limit,
+            used: day.used(now, config.window),
+            room: day
+                .room(now, config.window)
+                .min(week.room(now, 7 * config.window)),
+        }
+    }
+
+    pub fn payout(env: Env, deposit: Deposit) -> Option<Payout> {
+        env.storage().persistent().get(&Key::Payout(deposit))
+    }
+
+    pub fn count(env: Env) -> u32 {
+        env.storage().instance().get(&Key::Count).unwrap_or(0)
+    }
+
+    /// Up to 20 payouts, the newest first, after skipping `skip` of them.
+    pub fn latest(env: Env, skip: u32) -> Vec<(Deposit, Payout)> {
+        let mut list = Vec::new(&env);
+        let end = Self::count(env.clone()).saturating_sub(skip);
+        for n in (end.saturating_sub(20)..end).rev() {
+            let deposit: Deposit = env.storage().persistent().get(&Key::Nth(n)).unwrap();
+            let payout = Self::payout(env.clone(), deposit.clone()).unwrap();
+            list.push_back((deposit, payout));
+        }
+        list
+    }
+}
+
+fn weekly(limit: i128) -> Result<i128, Error> {
+    limit.checked_mul(WEEK).ok_or(Error::BadAmount)
+}
+
+fn meters(env: &Env) -> (Meter, Meter) {
+    let store = env.storage().instance();
+    (
+        store.get(&Key::Meter).unwrap(),
+        store.get(&Key::Week).unwrap(),
+    )
+}
+
+/// Counts the amount in both windows, or in neither.
+fn charge(env: &Env, config: &Config, amount: i128) -> bool {
+    let now = env.ledger().timestamp();
+    let (mut day, mut week) = meters(env);
+    let fits =
+        day.charge(now, config.window, amount) && week.charge(now, 7 * config.window, amount);
+    if fits {
+        env.storage().instance().set(&Key::Meter, &day);
+        env.storage().instance().set(&Key::Week, &week);
+    }
+    fits
+}
+
+fn save<T: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &Key, value: &T) {
+    let store = env.storage().persistent();
+    store.set(key, value);
+    store.extend_ttl(key, KEEP / 2, KEEP);
+}

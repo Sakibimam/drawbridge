@@ -1,0 +1,63 @@
+use soroban_sdk::{contracterror, contracttype, Address, BytesN, Vec};
+
+/// Numbered from 301, so that they are never mistaken for Drawbridge's own.
+#[contracterror]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Error {
+    BadConfig = 301,
+    BadAmount = 302,
+    /// One address may hold only one role.
+    RoleConflict = 303,
+    /// This deposit was already used for another receiver or amount.
+    DepositUsed = 304,
+    NoSuchPayout = 305,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Config {
+    /// The bridge's own account. It keeps its money, this contract holds none.
+    pub wallet: Address,
+    pub token: Address,
+    /// Runs the limits and decides about held payouts.
+    pub owner: Address,
+    /// Each of them can stop things alone. None can approve anything.
+    pub guardians: Vec<Address>,
+    /// Reads the deposits and holds the second key of the wallet.
+    pub cosigner: Address,
+    /// Length of the limit's window in seconds. Can never change.
+    pub window: u64,
+    /// How long a higher limit waits in public. Can never change.
+    pub wait: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Payout {
+    pub to: Address,
+    pub amount: i128,
+    pub asked_at: u64,
+    pub state: State,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Waits for the owner, or for room under the limit.
+    Held,
+    /// May be signed.
+    Cleared,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Room {
+    pub limit: i128,
+    pub used: i128,
+    /// What still fits now, in this window and in seven of them.
+    pub room: i128,
+}
+
+/// The hash of the transaction on the other chain that brought the money.
+pub type Deposit = BytesN<32>;
