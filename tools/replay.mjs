@@ -8,6 +8,7 @@ import { Asset, Operation } from '@stellar/stellar-sdk';
 import {
   createBridge, makeDeposit, money, turnOn, writePayout,
 } from '../cosigner/demo.mjs';
+import { toHex } from '../cosigner/bytes.mjs';
 import { Chain, units } from './chain.mjs';
 import { upload } from './deployment.mjs';
 
@@ -19,7 +20,7 @@ const chain = new Chain('testnet');
 const other = new Chain('futurenet');
 
 const [w, wasm] = await Promise.all([
-  createBridge(chain, other), chain.newAccount().then((payer) => upload(chain, payer, 'payouts')),
+  createBridge(chain, other), chain.newAccount().then((payer) => upload(chain, payer, 'payouts')).then(toHex),
 ]);
 const fill = () => chain.send(w.issuer, Operation.payment({ destination: w.wallet.publicKey(), asset: w.asset, amount: money(total) }));
 const thief = w.thief.publicKey();
@@ -57,7 +58,7 @@ const gained = Number(await have()) - Number(before);
 console.log(`With: ${JSON.stringify(answers)}, the thief got ${gained} more. Alone, the stolen key is "${refused}"`);
 writeFileSync(file('deployments/replay.json'), `${JSON.stringify({
   ranAt: new Date().toISOString(),
-  code: wasm.toString('hex'),
+  code: wasm,
   payments: drain.length,
   total: units(total),
   without: { taken: before, transaction: robbed },

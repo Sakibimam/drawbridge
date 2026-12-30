@@ -1,5 +1,6 @@
 // Checks the co-signer. Everything it signed has to be in the public rulebook,
 // so this needs no permission and no trust, only two public lists.
+import { fromBase64, toHex } from './bytes.mjs';
 import { stroops } from './policy.mjs';
 import { readWallet } from './wallet.mjs';
 
@@ -34,7 +35,7 @@ export async function audit(chain, rulebook) {
     const row = {
       hash: one.transaction_hash, at: one.created_at, type: one.type, to: one.to, amount: one.amount && stroops(one.amount),
     };
-    const deposit = tx?.memo_type === 'hash' ? Buffer.from(tx.memo, 'base64').toString('hex') : undefined;
+    const deposit = tx?.memo_type === 'hash' ? toHex(fromBase64(tx.memo)) : undefined;
     const entry = deposit && book.get(deposit);
     const why = one.type !== 'payment' ? 'This is not a payout'
       : !entry ? 'The rulebook does not know it'

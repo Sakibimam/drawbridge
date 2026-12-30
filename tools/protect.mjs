@@ -4,6 +4,7 @@
 // keys. Prints the settings for the co-signer. See cosigner/plan.example.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Asset } from '@stellar/stellar-sdk';
+import { toHex } from '../cosigner/bytes.mjs';
 import { Rulebook } from '../cosigner/rulebook.mjs';
 import { protect } from '../cosigner/wallet.mjs';
 import { stroops } from '../cosigner/policy.mjs';
@@ -22,11 +23,11 @@ try {
   const chain = new Chain(plan.network);
   const walletKey = keyFrom(key);
   const wallet = walletKey.publicKey();
-  const [code, issuer] = plan.asset.split(':');
-  const wasm = await upload(chain, walletKey, 'payouts');
-  const rulebook = await Rulebook.deploy(chain, walletKey, wasm, {
+  const [name, issuer] = plan.asset.split(':');
+  const code = toHex(await upload(chain, walletKey, 'payouts'));
+  const rulebook = await Rulebook.deploy(chain, walletKey, code, {
     wallet,
-    token: new Asset(code, issuer).contractId(chain.network.passphrase),
+    token: new Asset(name, issuer).contractId(chain.network.passphrase),
     owner: plan.owner,
     guardians: plan.guardians,
     cosigner: plan.cosigner,

@@ -7,6 +7,7 @@ import {
   Asset, Keypair, Memo, Operation, StrKey, TransactionBuilder,
 } from '@stellar/stellar-sdk';
 import { UNIT } from '../tools/chain.mjs';
+import { toHex } from './bytes.mjs';
 import { Cosigner } from './cosigner.mjs';
 import { StellarDeposits } from './deposits.mjs';
 import { Rulebook } from './rulebook.mjs';
@@ -49,8 +50,8 @@ export async function writePayout(chain, w, { to, amount, deposit, life = 90 }) 
 }
 
 /** Turns the protection on. The money stays where it is. */
-export async function turnOn(chain, other, w, wasmHash, report = () => {}, watch = () => {}) {
-  w.rulebook ??= await Rulebook.deploy(chain, w.owner, wasmHash, {
+export async function turnOn(chain, other, w, code, report = () => {}, watch = () => {}) {
+  w.rulebook ??= await Rulebook.deploy(chain, w.owner, code, {
     wallet: w.wallet.publicKey(),
     token: w.asset.contractId(chain.network.passphrase),
     owner: w.owner.publicKey(),
@@ -80,7 +81,7 @@ export async function makeDeposit(other, w, { to, amount }, key = w.depositor) {
   const tx = new TransactionBuilder(from, {
     fee: '10000',
     networkPassphrase: other.network.passphrase,
-    memo: Memo.hash(Buffer.from(StrKey.decodeEd25519PublicKey(to)).toString('hex')),
+    memo: Memo.hash(toHex(StrKey.decodeEd25519PublicKey(to))),
     timebounds: { minTime: 0, maxTime: await other.now() + 90 },
   }).addOperation(Operation.payment({ destination: w.vault.publicKey(), asset: Asset.native(), amount: money(amount) })).build();
   tx.sign(key);

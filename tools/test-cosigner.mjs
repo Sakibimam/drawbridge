@@ -6,6 +6,7 @@ import {
 } from '../cosigner/demo.mjs';
 import { readWallet, weakSpots } from '../cosigner/wallet.mjs';
 import { audit } from '../cosigner/audit.mjs';
+import { toHex } from '../cosigner/bytes.mjs';
 import { Chain, UNIT } from './chain.mjs';
 import { upload } from './deployment.mjs';
 
@@ -17,7 +18,7 @@ const no = (code) => (error) => error.name === 'No' && error.code === code;
 
 const [w, wasm, ...payers] = await Promise.all([
   createBridge(chain, other),
-  chain.newAccount().then((payer) => upload(chain, payer, 'payouts')),
+  chain.newAccount().then((payer) => upload(chain, payer, 'payouts')).then(toHex),
   ...Array.from({ length: 4 }, () => other.newAccount()),
 ]);
 const [customer, thief] = [w.customer.publicKey(), w.thief.publicKey()];

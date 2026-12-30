@@ -1,13 +1,13 @@
 // Talks to one payouts contract, the public record of what may be paid.
 import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { arg } from '../tools/chain.mjs';
+import { fromHex, toHex } from './bytes.mjs';
 
-const hex = (bytes) => Buffer.from(bytes).toString('hex');
-const bytes = (value) => arg.bytes(Buffer.from(value, 'hex'));
+const bytes = (value) => arg.bytes(fromHex(value));
 
 /** What the contract's enum looks like in JavaScript. */
 const state = ([name, more]) => (more
-  ? { name, tx: hex(more.tx), until: Number(more.until) }
+  ? { name, tx: toHex(more.tx), until: Number(more.until) }
   : { name });
 const payout = (deposit, one) => ({
   deposit, to: one.to, amount: one.amount, askedAt: Number(one.asked_at), state: state(one.state),
@@ -22,7 +22,8 @@ export class Rulebook {
     Object.assign(this, { chain, contract });
   }
 
-  static async deploy(chain, payer, wasmHash, {
+  /** `code` is the hash of the contract's code, in hex. */
+  static async deploy(chain, payer, code, {
     wallet, token, owner, guardians, cosigner, window, wait, limit,
   }) {
     const config = struct({
@@ -34,7 +35,7 @@ export class Rulebook {
       window: arg.u64(window),
       wait: arg.u64(wait),
     });
-    return new Rulebook(chain, await chain.deploy(payer, wasmHash, [config, arg.i128(limit)]));
+    return new Rulebook(chain, await chain.deploy(payer, fromHex(code), [config, arg.i128(limit)]));
   }
 
   async admit(key, { deposit, to, amount, hash, until }) {
@@ -61,6 +62,10 @@ export class Rulebook {
 
   setLimit(owner, limit) { return this.chain.call(owner, this.contract, 'set_limit', arg.i128(limit)); }
 
+  apply(payer) { return this.chain.call(payer, this.contract, 'apply'); }
+
+  stop(key) { return this.chain.call(key, this.contract, 'stop', arg.address(key.publicKey())); }
+
   config() { return this.chain.read(this.contract, 'config'); }
 
   room() { return this.chain.read(this.contract, 'room'); }
@@ -74,7 +79,7 @@ export class Rulebook {
 
   async latest(skip = 0) {
     const list = await this.chain.read(this.contract, 'latest', arg.u32(skip));
-    return list.map(([deposit, one]) => payout(hex(deposit), one));
+    return list.map(([deposit, one]) => payout(toHex(deposit), one));
   }
 
   /** Every payout that was ever asked for, the newest first. */

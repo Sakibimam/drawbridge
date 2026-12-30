@@ -4,6 +4,7 @@
 // it does, or refuses it. Everything that is not a plain payout is refused, so
 // that a new feature of the network can never slip through.
 import { FeeBumpTransaction, Keypair, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
+import { toHex } from './bytes.mjs';
 
 /** A signature that lives longer could be collected and used later. */
 export const MAX_LIFE = 180;
@@ -66,8 +67,8 @@ export function readPayout(envelope, { wallet, bridgeKey, asset, passphrase, now
   return {
     to: payment.destination,
     amount: stroops(payment.amount),
-    deposit: Buffer.from(tx.memo.value).toString('hex'),
-    hash: Buffer.from(hash).toString('hex'),
+    deposit: toHex(tx.memo.value),
+    hash: toHex(hash),
     until,
     tx,
   };

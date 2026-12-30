@@ -5,6 +5,7 @@
 // the bridge's vault, and its memo is the public key of the receiver. For a
 // chain of another kind, write a class with the same `find`.
 import { StrKey } from '@stellar/stellar-sdk';
+import { fromBase64 } from './bytes.mjs';
 import { No, stroops } from './policy.mjs';
 
 export class StellarDeposits {
@@ -28,7 +29,7 @@ export class StellarDeposits {
     if (payment.from === this.vault) throw new No('no-such-deposit', 'The bridge paid itself');
     if (tx.memo_type !== 'hash') throw new No('no-receiver', 'That deposit does not name a receiver');
     return {
-      to: StrKey.encodeEd25519PublicKey(Buffer.from(tx.memo, 'base64')),
+      to: StrKey.encodeEd25519PublicKey(fromBase64(tx.memo)),
       amount: stroops(payment.amount),
       from: payment.from,
     };
