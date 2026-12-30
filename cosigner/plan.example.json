@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "asset": "CODE:GISSUER...",
+  "limitPerDay": "1000",
+  "owner": "G... decides about held payouts and the limit",
+  "guardians": ["G... can stop things, and nothing else"],
+  "cosigner": "G... the key of the co-signer's server",
+  "backup": "G... a key that stays offline",
+  "deposits": { "network": "futurenet", "vault": "G... where people deposit", "asset": "native" }
+}
