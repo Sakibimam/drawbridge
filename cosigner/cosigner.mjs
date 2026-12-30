@@ -3,6 +3,12 @@
 import { compare } from './deposits.mjs';
 import { No, readPayout } from './policy.mjs';
 
+/**
+ * How long after its end a lost payout can be signed again, in seconds. Servers
+ * forget old transactions, and "we do not know it" must never mean "not paid".
+ */
+const MEMORY = 86_400;
+
 export class Cosigner {
   /**
    * `key` is one of the three keys of the wallet, and useless alone. `report`
@@ -48,12 +54,16 @@ export class Cosigner {
   async replace(last, payout) {
     const { closeTime, sequence } = await this.chain.latest();
     if (Number(closeTime) <= last.until) throw new No('already-signed', 'This payout is signed. Send that one.');
+    if (Number(closeTime) > last.until + MEMORY) throw new No('too-old', 'This payout was signed long ago. A person has to look whether it was paid.');
     await this.chain.caughtUp(sequence);
     if (await this.arrived(last.tx)) throw new No('already-paid', 'This deposit was paid out already');
     await this.rulebook.record(this.key, payout);
   }
 
+  /** Two servers have to agree that a transaction never got in. */
   async arrived(hash) {
+    const { status } = await this.chain.patiently(() => this.chain.rpc.getTransaction(hash));
+    if (status !== 'NOT_FOUND') return status === 'SUCCESS';
     try {
       const { successful } = await this.chain.patiently(() => this.chain.horizon.transactions().transaction(hash).call());
       return successful;
