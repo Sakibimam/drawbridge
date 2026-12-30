@@ -33,19 +33,19 @@ The app opens at `http://localhost:5173`. In about two minutes, with real transa
 
 ## Why
 
-On 17 December 2026 a bridge wallet on Stellar [sent out 829,213,668 VELO in 95 payments](https://stellar.expert/explorer/public/account/GDC6UKBNH5KOYYYDYEJV5NASIS5SFW7LCAOQSC4RLBUMQ7PSKOYKTR3Q). Its account has a single key. The Velo team [called the transfers unauthorized](https://cryptonews.net/news/security/33923834/).
+On 17 December 2026 a bridge wallet on Stellar [sent out 829,213,668 VELO in 95 payments](https://stellar.expert/explorer/public/account/GDC6UKBNH5KOYYYDYEJV5NASIS5SFW7LCAOQSC4RLBUMQ7PSKOYKTR3Q). Its account has a single key. The Velo team [called the transfers unauthorized](https://cryptonews.net/news/security/33923834/). Its first findings point to the bridge's off-chain system for verifying transactions. That is the part that Drawbridge checks a second time.
 
 We tried the same 95 amounts again with a test token:
 
 | | Taken |
 | --- | ---: |
-| One key, as it was | [829,213,668](https://stellar.expert/explorer/testnet/tx/399ac30c1bc88197fecfe33e6c4e290d21c7e43843d3d752474620c7c62a69b1) |
+| One key, as it was | [829,213,668](https://stellar.expert/explorer/testnet/tx/53e3c8914101fd28041d0e5f6ec1bb58c17221530f674f5c899d5b718e776aaf) |
 | Only a daily limit, if every deposit check were fooled | 22,971,000 |
-| Drawbridge | [0](https://stellar.expert/explorer/testnet/account/GC5QM57BXYNPW2RO5EVHLU3CBDFAJHFESWORDG4EHODAFG7JPO2MUKWR), 95 of 95 refused |
+| Drawbridge | [0](https://stellar.expert/explorer/testnet/account/GBWBLFGC3ZSU3URUJSOTLG2SDSLO2I24DZ6SITHF24CDM4ERPN7ESUJU), 95 of 95 refused |
 
 - The first and the last row ran on testnet. `npm run replay` runs them again.
 - The middle row is a [test](contracts/payouts/tests/velo.rs) that plays the real history through the contract. Its limit of 23 million a day comes from the busiest day of the 90 days before, and holds none of the normal payouts in that time.
-- We do not know which deposits existed on the other chain in December. In our replay the thief has the bridge's key and a tiny real deposit, because the ledger shows 100 tiny payments to the bridge before the drain. The list is in [`data/velo-payouts.csv`](data/velo-payouts.csv).
+- We do not know which deposits existed on the other chain in December. The ledger shows 100 tiny payments on Stellar to the same wallet. In our replay we assume that the thief can make the bridge sign anything, and has one tiny real deposit on the other chain. The payouts are in [`data/velo-payouts.csv`](data/velo-payouts.csv).
 
 ## How it works
 
@@ -100,7 +100,7 @@ The bridge signs a payout as before, with the hash of the deposit as its memo, a
 ```
 POST /payouts  {"envelope": "<signed transaction>"}
 200  signed, the answer holds the transaction with both signatures
-202  held, the owner has to approve it
+202  held. After the owner approved it, sign and send it again
 403  refused, with the reason
 503  a check could not be finished, so nothing was signed
 ```
@@ -143,8 +143,9 @@ Contract work needs Rust 1.97 with the target `wasm32v1-none`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | 102 contract tests and 39 tests of the tools and the co-signer |
+| `npm test` | 102 contract tests and 49 tests of the tools and the co-signer |
 | `npm run test:cosigner` | Robs and protects a bridge between two test networks, about two minutes |
+| `npm run test:lost`, `npm run test:permission` | A payout that got lost, and a theft with an old spending permission |
 | `npm run test:server` | The commands above, with real files and a running server |
 | `npm run replay` | The VELO drain again, without and with Drawbridge |
 | `npm run build:contracts` | Builds the contracts into `artifacts/` |

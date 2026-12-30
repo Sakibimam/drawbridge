@@ -14,12 +14,12 @@ Drawbridge has not been audited by a third party. It runs on testnet only, and t
 | The server that the co-signer reads the other chain from | With the bridge's key as well: up to one daily limit, and three in a week. The rest waits for the owner |
 | Two of the three keys | Everything. No limit applies, because the network counts signatures and nothing else |
 
-The limits are enforced by the co-signer, which follows the contract. The contract cannot stop a payment that two keys signed. It makes sure that everybody can see it: `npm run audit` finds any payment that the rulebook did not allow.
+The limits are enforced by the co-signer, which follows the contract. The contract cannot stop a payment that two keys signed. It makes sure that everybody can see it: `npm run audit` finds payments that the rulebook did not allow, money that somebody took with a spending permission, and changes to the keys.
 
 ### How it fails
 
 - **It cannot reach a chain.** Nothing is signed, and the bridge can ask again.
-- **An answer gets lost.** The same transaction can be signed again. Another one for the same deposit is signed only after the first ended and is not on the ledger.
+- **An answer gets lost.** The same transaction can be signed again. Another one for the same deposit is signed only after the first ended, and only if two servers say that it is not on the ledger. After a day a person has to look, because servers forget.
 - **It is down for good.** The bridge's key and the backup key pay, and can remove the co-signer's key.
 
 ### Known limitations
@@ -28,7 +28,7 @@ The limits are enforced by the co-signer, which follows the contract. The contra
 - An approval by the owner lets a payout pass the limit at once. The deposit still has to be real.
 - The audit starts at the last time that the keys were set to two of three. Somebody with two keys could set them again and hide what was before. The ledger still shows it.
 - The rulebook's code is recognised by its hash. A contract could have been given false entries before it got that code. For your own wallet, create the rulebook with `npm run protect`.
-- A contract that the wallet allowed to spend before the protection can still spend. The setup checks for open offers and other keys, not for that.
+- Somebody who had the wallet's key before could have allowed himself to spend from it. The setup, the server and the audit look for that, but public servers remember only about a week. For an older wallet they say so. A new wallet is safest.
 - One deposit in one transaction. Receivers have to be plain accounts, so an exchange that needs a memo cannot be paid directly.
 - The page in the browser makes its own test keys. It is a demo and no place for real ones.
 

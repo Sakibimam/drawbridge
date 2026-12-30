@@ -34,7 +34,7 @@
 
   <section class="text wide">
     <h2>It happened on Stellar in December</h2>
-    <p>On 17 December 2026 a bridge wallet sent out 829,213,668 VELO in 95 payments. Its account has a single key. <a href="https://stellar.expert/explorer/public/account/GDC6UKBNH5KOYYYDYEJV5NASIS5SFW7LCAOQSC4RLBUMQ7PSKOYKTR3Q" target="_blank" rel="noopener">See the wallet on the ledger</a>. The Velo team <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called the transfers unauthorized</a>.</p>
+    <p>On 17 December 2026 a bridge wallet sent out 829,213,668 VELO in 95 payments. Its account has a single key. <a href="https://stellar.expert/explorer/public/account/GDC6UKBNH5KOYYYDYEJV5NASIS5SFW7LCAOQSC4RLBUMQ7PSKOYKTR3Q" target="_blank" rel="noopener">See the wallet on the ledger</a>. The Velo team <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called the transfers unauthorized</a>. Its first findings point to the bridge's own system for verifying transactions. That is the part that Drawbridge checks a second time.</p>
     <p>We tried the same 95 amounts again with a test token.</p>
     <dl id="drain">
       <div><dt>One key, as it was</dt><dd><i class="all"></i><strong>829,213,668</strong> taken</dd></div>
@@ -42,7 +42,7 @@
       <div><dt>Drawbridge</dt><dd><strong>0</strong> taken, 95 of 95 refused</dd></div>
     </dl>
     <p id="replayed"></p>
-    <p class="note">The limit of 23,000,000 a day comes from the busiest day in the 90 days before. It would have held none of the normal payouts in that time. Its result comes from a test that plays the real payouts through our contract, as if every deposit check were fooled. We do not know which deposits existed on the other chain in December. In our replay the thief had the bridge's key and one tiny real deposit, because the ledger shows 100 tiny payments to the bridge before the drain.</p>
+    <p class="note">The limit of 23,000,000 a day comes from the busiest day in the 90 days before. It would have held none of the normal payouts in that time. Its result comes from a test that plays the real payouts through our contract, as if every deposit check were fooled. We do not know which deposits existed on the other chain in December. The ledger shows 100 tiny payments on Stellar to the same wallet, most of them before the drain. In our replay we assume that the thief can make the bridge sign anything, and has one tiny real deposit on the other chain.</p>
 
     <h2>The money never moves to us</h2>
     <p>The wallet stays with the bridge. One transaction makes it need two of these three keys:</p>
