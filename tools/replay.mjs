@@ -57,6 +57,7 @@ const gained = Number(await have()) - Number(before);
 console.log(`With: ${JSON.stringify(answers)}, the thief got ${gained} more. Alone, the stolen key is "${refused}"`);
 writeFileSync(file('deployments/replay.json'), `${JSON.stringify({
   ranAt: new Date().toISOString(),
+  code: wasm.toString('hex'),
   payments: drain.length,
   total: units(total),
   without: { taken: before, transaction: robbed },
