@@ -1,24 +1,24 @@
-// The public page of one protected wallet. It only reads.
+// The public page of one protected bridge. It only reads.
 import { StrKey } from '@stellar/stellar-sdk';
 import { audit } from '../cosigner/audit.mjs';
 import { Rulebook } from '../cosigner/rulebook.mjs';
 import { Chain, units } from '../tools/chain.mjs';
+import example from '../deployments/example.json';
 import { link, make } from './doors.js';
+import { last } from './mine.js';
 import { showRoom } from './room.js';
 
 const $ = (query) => document.querySelector(query);
 const chain = new Chain('testnet');
+const other = new Chain('futurenet');
 let asked = 0;
 
-/** An honest example: a wallet from `npm run test:server` that paid once. */
-const EXAMPLE = 'CDYN2RPTPYQ4MNQUXM2DLKYXNCYQKCH7UFYWQH5RL3YNIXZTG7MKAOP5';
-
 function since({ protectedAt, paid }) {
-  if (!protectedAt) return 'It was never protected.';
+  if (!protectedAt) return 'It never got a second key.';
   const day = new Date(protectedAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
-  const count = { 0: 'Nothing was paid out since then.', 1: 'One payout since then, and the rulebook allowed it.' }[paid.length]
-    ?? `${paid.length} payouts since then that the rulebook allowed.`;
-  return `It needs two of three keys since ${day}. ${count}`;
+  const count = { 0: 'No money has left since then.', 1: 'One payment left since then, and it was allowed.' }[paid.length]
+    ?? `${paid.length} payments left since then, and all of them were allowed.`;
+  return `It has needed two keys since ${day}. ${count}`;
 }
 
 async function check(contract) {
@@ -26,10 +26,10 @@ async function check(contract) {
   const answer = $('#answer');
   $('#room').hidden = true;
   if (!StrKey.isValidContract(contract)) {
-    answer.replaceChildren(make('p', 'stamp bad', 'This is no contract address. It starts with C and has 56 characters.'));
+    answer.replaceChildren(make('p', 'stamp bad', 'This is not a Drawbridge address. It starts with C and has 56 characters.'));
     return;
   }
-  answer.replaceChildren(make('p', 'waiting', 'Comparing the wallet with its rulebook.'));
+  answer.replaceChildren(make('p', 'waiting', 'Comparing the list with what really left.'));
   const rulebook = new Rulebook(chain, contract);
   try {
     const result = await audit(chain, rulebook);
@@ -38,9 +38,9 @@ async function check(contract) {
     const good = !result.strange.length && !result.weak.length;
     const verdict = make('div', 'verdict');
     verdict.append(
-      make('h2', '', good ? 'Protected, and nothing went around it.' : 'Look at this wallet closely.'),
+      make('h2', '', good ? 'Nothing sneaked out.' : 'Something is wrong here.'),
       make('p', '', since(result)),
-      link('The wallet on the ledger', `https://stellar.expert/explorer/testnet/account/${result.config.wallet}`),
+      link('See the wallet on Stellar', `https://stellar.expert/explorer/testnet/account/${result.config.wallet}`),
       ...result.weak.map((text) => make('p', 'stamp bad', text)),
     );
     for (const one of result.strange) {
@@ -50,7 +50,7 @@ async function check(contract) {
     }
     answer.replaceChildren(verdict);
     showRoom($('#room'), {
-      chain, code: result.code, room, paused, list, landed: new Set(result.paid.map(({ hash }) => hash)),
+      chain, other, code: result.code, room, paused, list, landed: new Set(result.paid.map(({ hash }) => hash)),
     });
   } catch (error) {
     if (mine !== asked) return;
@@ -59,12 +59,22 @@ async function check(contract) {
   }
 }
 
-const input = $('#rulebook');
-input.value = new URLSearchParams(location.search).get('rulebook') ?? EXAMPLE;
-$('#ask').onsubmit = (event) => {
-  event.preventDefault();
-  const contract = input.value.trim();
-  history.replaceState(null, '', `?rulebook=${encodeURIComponent(contract)}`);
-  check(contract);
+const input = $('#bridge');
+/** Fills in one of the bridges that we know. */
+const choice = (label, contract) => {
+  const button = make('button', 'plain', label);
+  button.onclick = () => { input.value = contract; ask(); };
+  return button;
 };
+function ask() {
+  const contract = input.value.trim();
+  history.replaceState(null, '', `?bridge=${encodeURIComponent(contract)}`);
+  check(contract);
+}
+const mine = last();
+$('#which').append('Try ', ...(mine ? [choice('the bridge you protected', mine), ' or '] : []), choice('our example', example.rulebook), '.');
+$('#ask').onsubmit = (event) => { event.preventDefault(); ask(); };
+
+const params = new URLSearchParams(location.search);
+input.value = params.get('bridge') ?? params.get('rulebook') ?? mine ?? example.rulebook;
 check(input.value.trim());
