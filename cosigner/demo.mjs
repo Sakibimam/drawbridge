@@ -21,19 +21,26 @@ export const money = (amount) => `${amount / UNIT}.${String(amount % UNIT).padSt
 
 /** The bridge as it is today: one wallet, one key. */
 export async function createBridge(chain, other, report = () => {}) {
-  const [accounts, far] = await Promise.all([
-    Promise.all(Array.from({ length: 7 }, () => chain.newAccount())),
-    Promise.all([other.newAccount(), other.newAccount()]),
-  ]);
+  const w = {};
+  // The robbery does not need the other chain, so nobody waits for it here.
+  farSide(other, w).catch(() => {});
+  const accounts = await Promise.all(Array.from({ length: 7 }, () => chain.newAccount()));
   const [issuer, wallet, owner, guardian, cosigner, customer, thief] = accounts;
-  const [vault, depositor] = far;
   const asset = new Asset('COIN', issuer.publicKey());
   await Promise.all([wallet, customer, thief].map((one) => chain.send(one, Operation.changeTrust({ asset }))));
   const { hash } = await chain.send(issuer, Operation.payment({ destination: wallet.publicKey(), asset, amount: money(FILLED) }));
   report({ text: 'The bridge has a wallet with 1,000,000 COIN and one key', hash });
-  return {
-    asset, issuer, wallet, owner, guardian, cosigner, customer, thief, vault, depositor, backup: Keypair.random(),
-  };
+  return Object.assign(w, {
+    asset, issuer, wallet, owner, guardian, cosigner, customer, thief, backup: Keypair.random(),
+  });
+}
+
+/** The vault and a customer on the other chain. Tries again if it failed before. */
+export function farSide(other, w) {
+  w.far ??= Promise.all([other.newAccount(), other.newAccount()])
+    .then(([vault, depositor]) => Object.assign(w, { vault, depositor }))
+    .catch((error) => { w.far = undefined; throw error; });
+  return w.far;
 }
 
 /** The bridge writes a payout and signs it. A thief with its key does the same. */
@@ -51,6 +58,7 @@ export async function writePayout(chain, w, { to, amount, deposit, life = 90 }) 
 
 /** Turns the protection on. The money stays where it is. */
 export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
+  await farSide(other, w);
   w.rulebook ??= await Rulebook.deploy(chain, w.owner, {
     wallet: w.wallet.publicKey(),
     token: w.asset.contractId(chain.network.passphrase),
@@ -62,7 +70,7 @@ export async function turnOn(chain, other, w, report = () => {}, watch = () => {
     limit: LIMIT,
   });
   report({ text: 'The limits are public', contract: w.rulebook.contract });
-  const hash = await protect(chain, w.wallet, { cosigner: w.cosigner.publicKey(), backup: w.backup.publicKey() });
+  const { hash } = await protect(chain, w.wallet, { cosigner: w.cosigner.publicKey(), backup: w.backup.publicKey(), asset: w.asset });
   report({ text: 'The wallet needs two of three keys now', hash });
   w.signer = new Cosigner({
     chain,
@@ -76,7 +84,9 @@ export async function turnOn(chain, other, w, report = () => {}, watch = () => {
 }
 
 /** Somebody sends money to the vault on the other chain, for a receiver here. */
-export async function makeDeposit(other, w, { to, amount }, key = w.depositor) {
+export async function makeDeposit(other, w, { to, amount }, payer) {
+  await farSide(other, w);
+  const key = payer ?? w.depositor;
   const from = await other.patiently(() => other.rpc.getAccount(key.publicKey()));
   const tx = new TransactionBuilder(from, {
     fee: '10000',

@@ -12,7 +12,7 @@ import { keyFrom } from '../tools/keys.mjs';
 import { Cosigner } from './cosigner.mjs';
 import { StellarDeposits } from './deposits.mjs';
 import { Rulebook } from './rulebook.mjs';
-import { readWallet, weakSpots } from './wallet.mjs';
+import { readWallet, spenders, weakSpots } from './wallet.mjs';
 
 /** A signed payout is far smaller than this. */
 const MAX_BODY = 8_192;
@@ -34,6 +34,8 @@ export async function fromSettings(settings, key, report) {
   wrong.push(...weakSpots(await readWallet(chain, settings.wallet), {
     wallet: settings.wallet, cosigner: key.publicKey(), backup: settings.backup,
   }));
+  const { open } = await spenders(chain, settings.wallet, asset);
+  for (const spender of open) wrong.push(`${spender} may spend from the wallet without its signature`);
   if (wrong.length) throw new Error(`Not safe to start:\n- ${wrong.join('\n- ')}`);
   const { network, vault, asset: far } = settings.deposits;
   return new Cosigner({

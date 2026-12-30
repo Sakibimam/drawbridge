@@ -12,11 +12,12 @@ if (!contract) {
 }
 try {
   const chain = new Chain(network);
-  const { config, protectedAt, paid, strange, weak } = await audit(chain, new Rulebook(chain, contract));
+  const { config, protectedAt, paid, strange, weak, unseenBefore } = await audit(chain, new Rulebook(chain, contract));
   console.log(`Wallet ${config.wallet}\nProtected since ${protectedAt ?? 'never'}`);
   console.log(`${paid.length} ${paid.length === 1 ? 'payout matches' : 'payouts match'} the rulebook`);
   for (const one of strange) console.log(`! ${one.why}: ${one.amount ? units(one.amount) : ''} ${one.type} ${chain.link(one.hash)}`);
   for (const one of weak) console.log(`! ${one}`);
+  if (unseenBefore) console.log(`We cannot see spending permissions from before ${unseenBefore.toISOString().slice(0, 10)}`);
   if (strange.length || weak.length) process.exitCode = 2;
   else console.log('Nothing went around the co-signer');
 } catch (error) {

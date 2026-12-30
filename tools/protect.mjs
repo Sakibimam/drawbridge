@@ -22,11 +22,11 @@ try {
   const chain = new Chain(plan.network);
   const walletKey = keyFrom(key);
   const wallet = walletKey.publicKey();
-  const [name, issuer] = plan.asset.split(':');
+  const asset = new Asset(...plan.asset.split(':'));
   await upload(chain, walletKey, 'payouts');
   const rulebook = await Rulebook.deploy(chain, walletKey, {
     wallet,
-    token: new Asset(name, issuer).contractId(chain.network.passphrase),
+    token: asset.contractId(chain.network.passphrase),
     owner: plan.owner,
     guardians: plan.guardians,
     cosigner: plan.cosigner,
@@ -35,8 +35,9 @@ try {
     limit: stroops(plan.limitPerDay),
   });
   console.log(`The limits are public: ${rulebook.contract}`);
-  const hash = await protect(chain, walletKey, plan);
+  const { hash, unseenBefore } = await protect(chain, walletKey, { ...plan, asset });
   console.log(`The wallet needs two of three keys: ${chain.link(hash)}`);
+  if (unseenBefore) console.log(`! Public servers forget. A spending permission from before ${unseenBefore.toISOString().slice(0, 10)} could exist. A new wallet has none.`);
   const settings = {
     network: plan.network, wallet, asset: plan.asset, backup: plan.backup, rulebook: rulebook.contract, deposits: plan.deposits,
   };

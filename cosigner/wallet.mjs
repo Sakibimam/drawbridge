@@ -1,5 +1,6 @@
 // Turns an ordinary wallet into one that needs two of three keys.
 import { Operation } from '@stellar/stellar-sdk';
+import { openAllowances } from '../tools/issuer.mjs';
 
 const NEEDED = 2;
 
@@ -20,6 +21,18 @@ export function weakSpots({ signers, thresholds, offers = [] }, { wallet, cosign
   return list;
 }
 
+/**
+ * Contracts and people that may spend from the wallet without its signature. A
+ * thief who had the key before the protection could have allowed himself to.
+ * `complete` is false if the wallet is older than the memory of public servers.
+ */
+export async function spenders(chain, wallet, asset) {
+  const { open, complete, since } = await openAllowances(chain, asset, wallet);
+  return { open: open.map(({ spender }) => spender), complete, since };
+}
+
+const permitted = (open) => `Somebody may spend from this wallet without a signature: ${open.join(', ')}. Take that back first.`;
+
 export async function readWallet(chain, wallet) {
   const [account, offers] = await Promise.all([
     chain.patiently(() => chain.horizon.loadAccount(wallet)),
@@ -32,7 +45,7 @@ export async function readWallet(chain, wallet) {
  * One transaction, so there is no moment in which the wallet is half protected.
  * `backup` is a public key. Its secret stays offline and never comes here.
  */
-export async function protect(chain, walletKey, { cosigner, backup }) {
+export async function protect(chain, walletKey, { cosigner, backup, asset }) {
   const wallet = walletKey.publicKey();
   if (new Set([wallet, cosigner, backup]).size !== 3) throw new Error('The three keys have to be different');
   const before = await readWallet(chain, wallet);
@@ -40,10 +53,16 @@ export async function protect(chain, walletKey, { cosigner, backup }) {
     throw new Error('This wallet has other keys already. Remove them first, so that none of them is forgotten.');
   }
   if (before.offers.length) throw new Error('This wallet has open offers. Cancel them first, because they need no signature.');
+  const early = await spenders(chain, wallet, asset);
+  if (early.open.length) throw new Error(permitted(early.open));
   const { hash } = await chain.send(walletKey, [
     Operation.setOptions({ signer: { ed25519PublicKey: cosigner, weight: 1 } }),
     Operation.setOptions({ signer: { ed25519PublicKey: backup, weight: 1 } }),
     Operation.setOptions({ masterWeight: 1, lowThreshold: NEEDED, medThreshold: NEEDED, highThreshold: NEEDED }),
   ]);
-  return hash;
+  // Once more, because a thief with the key could have been quicker. From now on
+  // a new permission needs two keys.
+  const late = await spenders(chain, wallet, asset);
+  if (late.open.length) throw new Error(`The wallet needs two keys now, but it is not safe. ${permitted(late.open)}`);
+  return { hash, unseenBefore: late.complete ? undefined : late.since };
 }
