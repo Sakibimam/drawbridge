@@ -13,6 +13,7 @@ test('every server of Stellar that the page asks is allowed', () => {
   const [, networks] = read('tools/chain.mjs').split('NETWORKS');
   const servers = networks.slice(0, networks.indexOf('\n};')).match(/https:\/\/[\w.-]+/g);
   assert.ok(servers.length > 6);
+  servers.push('https://api.stellar.expert', 'https://api.axelarscan.io', 'https://testnet.api.axelarscan.io');
   for (const server of servers) assert.ok(policy.includes(server), `${server} is missing in vercel.json`);
 });
 

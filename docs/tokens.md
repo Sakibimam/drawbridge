@@ -8,7 +8,7 @@ Some bridges do not pay out of a wallet. They print new units of a token. For th
 
 ![Drawbridge checking USDC on mainnet](screenshot.png)
 
-Open *Check a token* in the app, or use the command line:
+Open *Who can make more of a token?* at the bottom of the app, or use the command line:
 
 ```sh
 npm run check -- USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
