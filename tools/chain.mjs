@@ -11,6 +11,17 @@ export const NETWORKS = {
     passphrase: Networks.TESTNET,
     rpc: ['https://soroban-testnet.stellar.org'],
     horizon: 'https://horizon-testnet.stellar.org',
+    friendbot: 'https://friendbot.stellar.org',
+    test: true,
+  },
+  /** A second test network. It plays the other chain of a bridge. */
+  futurenet: {
+    name: 'futurenet',
+    passphrase: Networks.FUTURENET,
+    rpc: ['https://rpc-futurenet.stellar.org'],
+    horizon: 'https://horizon-futurenet.stellar.org',
+    friendbot: 'https://friendbot-futurenet.stellar.org',
+    test: true,
   },
   mainnet: {
     name: 'mainnet',
@@ -85,16 +96,16 @@ export class Chain {
   }
 
   link(hash) {
-    const net = this.network.name === 'mainnet' ? 'public' : 'testnet';
+    const net = this.network.name === 'mainnet' ? 'public' : this.network.name;
     return `https://stellar.expert/explorer/${net}/tx/${hash}`;
   }
 
   /** A new account with test money in it. */
   async newAccount(keypair = Keypair.random()) {
-    if (this.network.name !== 'testnet') throw new Error('Test money only exists on testnet');
+    if (!this.network.test) throw new Error('Test money only exists on test networks');
     for (let attempt = 1; ; attempt++) {
       try {
-        const url = `https://friendbot.stellar.org/?addr=${keypair.publicKey()}`;
+        const url = `${this.network.friendbot}/?addr=${keypair.publicKey()}`;
         const answer = await fetch(url);
         if (answer.ok) break;
         if (attempt === 5) throw new Error(`Friendbot answered ${answer.status}`);
@@ -114,9 +125,9 @@ export class Chain {
     throw new Error('The new account did not show up');
   }
 
-  /** Signs with one key or several, sends and waits. Testnet only, whatever the caller asks for. */
+  /** Signs with one key or several, sends and waits. Test networks only, whatever the caller asks for. */
   async send(keys, operations, { source: account = [keys].flat()[0].publicKey() } = {}) {
-    if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
+    if (!this.network.test) throw new Error('Drawbridge only sends to test networks');
     const list = [operations].flat();
     const source = await this.patiently(() => this.rpc.getAccount(account));
     const builder = new TransactionBuilder(source, {
@@ -136,13 +147,13 @@ export class Chain {
     };
   }
 
-  /** Sends a signed transaction and returns its hash. Testnet only. */
+  /** Sends a signed transaction and returns its hash. Test networks only. */
   async submit(tx) {
     return (await this.finish(tx)).txHash;
   }
 
   async finish(tx) {
-    if (this.network.name !== 'testnet') throw new Error('Drawbridge only sends to testnet');
+    if (!this.network.test) throw new Error('Drawbridge only sends to test networks');
     // Sending the same signed transaction twice is safe: it can only count once.
     let sendings = 0;
     const send = () => this.patiently(() => { sendings += 1; return this.rpc.sendTransaction(tx); });
