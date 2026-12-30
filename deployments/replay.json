@@ -1,0 +1,20 @@
+{
+  "ranAt": "2026-12-30T19:36:03.163Z",
+  "payments": 95,
+  "total": "829,213,668",
+  "without": {
+    "taken": "829213668.0000000",
+    "transaction": "399ac30c1bc88197fecfe33e6c4e290d21c7e43843d3d752474620c7c62a69b1"
+  },
+  "with": {
+    "taken": 0,
+    "answers": {
+      "wrong-amount": 95
+    },
+    "stolenKeyAlone": "Refused by the network: txBadAuth",
+    "tinyDeposit": "f3e3e44568689ce2c172501c2212c49df50d3d6b1f9c56e1378eb80eb830e4bc",
+    "rulebook": "CANCF4RW6FIOVRGEOLB7CPMCK3QEN2ZZ53IEHAMK4YHYRHKPL4F34BSZ",
+    "wallet": "GC5QM57BXYNPW2RO5EVHLU3CBDFAJHFESWORDG4EHODAFG7JPO2MUKWR",
+    "refilled": "627d57fbbb729324e78a47a54cead4d5e017c14f7776f654872dec9e33933c40"
+  }
+}
