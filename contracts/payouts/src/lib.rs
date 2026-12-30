@@ -8,6 +8,8 @@
 //! 2. **All payouts together have a limit** in any rolling window.
 //! 3. **A payout over the limit is held, not refused.** The deposit behind it is
 //!    real, so its owner should get the money after a person looked at it.
+//! 4. **Stopping is instant.** The owner and each guardian can cancel a payout
+//!    or pause all of them. Only the owner can approve or resume.
 //!
 //! This contract never holds money and has no key to the wallet.
 #![no_std]
@@ -40,6 +42,7 @@ enum Key {
     Meter,
     Week,
     Count,
+    Paused,
     Payout(Deposit),
     /// The deposits in the order in which they were presented.
     Nth(u32),
@@ -98,7 +101,7 @@ impl Payouts {
                 Err(Error::DepositUsed)
             };
         }
-        let state = if charge(&env, &config, amount) {
+        let state = if !Self::paused(env.clone()) && charge(&env, &config, amount) {
             State::Cleared
         } else {
             State::Held
@@ -122,6 +125,9 @@ impl Payouts {
     /// signature per payout can be usable at a time.
     pub fn record(env: Env, deposit: Deposit, tx: BytesN<32>, until: u64) -> Result<(), Error> {
         Self::config(env.clone()).cosigner.require_auth();
+        if Self::paused(env.clone()) {
+            return Err(Error::Paused);
+        }
         let now = env.ledger().timestamp();
         if until <= now || until > now + MAX_LIFE {
             return Err(Error::BadExpiry);
@@ -138,10 +144,66 @@ impl Payouts {
         Ok(())
     }
 
+    // ---- What people decide --------------------------------------------------
+
+    /// The owner lets a held payout pass the limit.
+    pub fn approve(env: Env, deposit: Deposit) -> Result<(), Error> {
+        Self::config(env.clone()).owner.require_auth();
+        clear(&env, deposit)
+    }
+
+    /// A held payout passes without approval once it fits the limit. Anybody can
+    /// call this, for example the person who waits for the money.
+    pub fn release(env: Env, deposit: Deposit) -> Result<(), Error> {
+        if Self::paused(env.clone()) {
+            return Err(Error::Paused);
+        }
+        let payout = find(&env, &deposit)?;
+        if payout.state != State::Held {
+            return Err(Error::NotHeld);
+        }
+        if !charge(&env, &Self::config(env.clone()), payout.amount) {
+            return Err(Error::OverLimit);
+        }
+        clear(&env, deposit)
+    }
+
+    /// Stops one payout for good and pauses all others, because a forged payout
+    /// rarely comes alone. A signature that can still be used cannot be taken back.
+    pub fn cancel(env: Env, caller: Address, deposit: Deposit) -> Result<(), Error> {
+        in_charge(&env, &caller)?;
+        let mut payout = find(&env, &deposit)?;
+        match payout.state {
+            State::Held | State::Cleared => (),
+            State::Signed(_) => return Err(Error::StillValid),
+            State::Cancelled => return Ok(()),
+        }
+        payout.state = State::Cancelled;
+        save(&env, &Key::Payout(deposit), &payout);
+        set_paused(&env, true);
+        Ok(())
+    }
+
+    /// From now on every new payout is held and none can be signed.
+    pub fn pause(env: Env, caller: Address) -> Result<(), Error> {
+        in_charge(&env, &caller)?;
+        set_paused(&env, true);
+        Ok(())
+    }
+
+    pub fn resume(env: Env) {
+        Self::config(env.clone()).owner.require_auth();
+        set_paused(&env, false);
+    }
+
     // ---- What everybody can read ---------------------------------------------
 
     pub fn config(env: Env) -> Config {
         env.storage().instance().get(&Key::Config).unwrap()
+    }
+
+    pub fn paused(env: Env) -> bool {
+        env.storage().instance().get(&Key::Paused).unwrap_or(false)
     }
 
     pub fn room(env: Env) -> Room {
@@ -180,6 +242,29 @@ impl Payouts {
 
 fn find(env: &Env, deposit: &Deposit) -> Result<Payout, Error> {
     Payouts::payout(env.clone(), deposit.clone()).ok_or(Error::NoSuchPayout)
+}
+
+fn clear(env: &Env, deposit: Deposit) -> Result<(), Error> {
+    let mut payout = find(env, &deposit)?;
+    if payout.state != State::Held {
+        return Err(Error::NotHeld);
+    }
+    payout.state = State::Cleared;
+    save(env, &Key::Payout(deposit), &payout);
+    Ok(())
+}
+
+fn in_charge(env: &Env, caller: &Address) -> Result<(), Error> {
+    caller.require_auth();
+    let config = Payouts::config(env.clone());
+    if *caller != config.owner && !config.guardians.contains(caller) {
+        return Err(Error::NotInCharge);
+    }
+    Ok(())
+}
+
+fn set_paused(env: &Env, paused: bool) {
+    env.storage().instance().set(&Key::Paused, &paused);
 }
 
 fn weekly(limit: i128) -> Result<i128, Error> {

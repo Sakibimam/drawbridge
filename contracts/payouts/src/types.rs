@@ -18,6 +18,12 @@ pub enum Error {
     StillValid = 307,
     /// A signature has to end soon, so that nobody can collect them.
     BadExpiry = 308,
+    /// The caller is neither the owner nor a guardian.
+    NotInCharge = 309,
+    NotHeld = 310,
+    /// It still does not fit the limit.
+    OverLimit = 311,
+    Paused = 312,
 }
 
 #[contracttype]
@@ -57,6 +63,8 @@ pub enum State {
     /// The co-signer signed this transaction. If the network never took it, it
     /// can be signed again after it ended.
     Signed(Signature),
+    /// Somebody in charge said no. This is final.
+    Cancelled,
 }
 
 #[contracttype]
