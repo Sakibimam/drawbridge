@@ -186,3 +186,6 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
   .hero #say { min-height: 5.6em; }
   .hero #act { max-width: none; }
 }
+@media (max-width: 30rem) {
+  nav .name { width: 100%; }
+}
