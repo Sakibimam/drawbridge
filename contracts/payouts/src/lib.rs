@@ -19,7 +19,7 @@ mod types;
 pub use meter::Meter;
 pub use types::*;
 
-use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Vec};
+use soroban_sdk::{contract, contractimpl, contracttype, Address, BytesN, Env, Vec};
 
 const DAY: u64 = 86_400;
 const MIN_WAIT: u64 = 3_600;
@@ -31,6 +31,8 @@ const KEEP: u32 = 518_400;
 /// who stays just under it is noticed.
 const WEEK: i128 = 3;
 const MAX_GUARDIANS: u32 = 9;
+/// The longest life of a signed transaction in seconds.
+const MAX_LIFE: u64 = 300;
 
 #[contracttype]
 enum Key {
@@ -116,6 +118,26 @@ impl Payouts {
         Ok(state)
     }
 
+    /// The co-signer writes down which transaction it is about to sign. Only one
+    /// signature per payout can be usable at a time.
+    pub fn record(env: Env, deposit: Deposit, tx: BytesN<32>, until: u64) -> Result<(), Error> {
+        Self::config(env.clone()).cosigner.require_auth();
+        let now = env.ledger().timestamp();
+        if until <= now || until > now + MAX_LIFE {
+            return Err(Error::BadExpiry);
+        }
+        let mut payout = find(&env, &deposit)?;
+        match payout.state {
+            State::Cleared => (),
+            State::Signed(ref last) if now > last.until => (),
+            State::Signed(_) => return Err(Error::StillValid),
+            _ => return Err(Error::NotCleared),
+        }
+        payout.state = State::Signed(Signature { tx, until });
+        save(&env, &Key::Payout(deposit), &payout);
+        Ok(())
+    }
+
     // ---- What everybody can read ---------------------------------------------
 
     pub fn config(env: Env) -> Config {
@@ -154,6 +176,10 @@ impl Payouts {
         }
         list
     }
+}
+
+fn find(env: &Env, deposit: &Deposit) -> Result<Payout, Error> {
+    Payouts::payout(env.clone(), deposit.clone()).ok_or(Error::NoSuchPayout)
 }
 
 fn weekly(limit: i128) -> Result<i128, Error> {

@@ -12,6 +12,12 @@ pub enum Error {
     /// This deposit was already used for another receiver or amount.
     DepositUsed = 304,
     NoSuchPayout = 305,
+    /// Only a cleared payout may be signed.
+    NotCleared = 306,
+    /// The last signature for this payout can still be used.
+    StillValid = 307,
+    /// A signature has to end soon, so that nobody can collect them.
+    BadExpiry = 308,
 }
 
 #[contracttype]
@@ -48,6 +54,18 @@ pub enum State {
     Held,
     /// May be signed.
     Cleared,
+    /// The co-signer signed this transaction. If the network never took it, it
+    /// can be signed again after it ended.
+    Signed(Signature),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signature {
+    /// Hash of the Stellar transaction.
+    pub tx: BytesN<32>,
+    /// The network refuses the transaction after this time.
+    pub until: u64,
 }
 
 #[contracttype]
