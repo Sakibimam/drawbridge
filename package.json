@@ -39,6 +39,7 @@
     "cosigner": "node cosigner/server.mjs",
     "decide": "node tools/decide.mjs",
     "audit": "node tools/audit.mjs",
+    "extend": "node tools/extend.mjs",
     "replay": "node tools/replay.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },
