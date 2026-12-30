@@ -1,4 +1,4 @@
-use soroban_sdk::{contracterror, contracttype, Address, BytesN, Vec};
+use soroban_sdk::{contracterror, contractevent, contracttype, Address, BytesN, Vec};
 
 /// Numbered from 301, so that they are never mistaken for Drawbridge's own.
 #[contracterror]
@@ -106,4 +106,31 @@ pub struct Proposal {
     pub change: Change,
     pub ready_at: u64,
     pub expires_at: u64,
+}
+
+/// Every step of every payout, so that anybody can follow along.
+#[contractevent]
+pub struct Moved {
+    #[topic]
+    pub deposit: Deposit,
+    #[topic]
+    pub to: Address,
+    pub amount: i128,
+    pub state: State,
+}
+
+#[contractevent]
+pub struct Switched {
+    pub paused: bool,
+}
+
+#[contractevent]
+pub struct Proposed {
+    pub change: Change,
+    pub ready_at: u64,
+}
+
+#[contractevent]
+pub struct LimitSet {
+    pub limit: i128,
 }

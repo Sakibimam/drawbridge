@@ -119,7 +119,7 @@ impl Payouts {
         };
         let count = Self::count(env.clone());
         save(&env, &Key::Nth(count), &deposit);
-        save(&env, &Key::Payout(deposit), &payout);
+        put(&env, deposit, &payout);
         let store = env.storage().instance();
         store.set(&Key::Count, &(count + 1));
         store.extend_ttl(KEEP / 2, KEEP);
@@ -145,7 +145,7 @@ impl Payouts {
             _ => return Err(Error::NotCleared),
         }
         payout.state = State::Signed(Signature { tx, until });
-        save(&env, &Key::Payout(deposit), &payout);
+        put(&env, deposit, &payout);
         Ok(())
     }
 
@@ -184,7 +184,7 @@ impl Payouts {
             State::Cancelled => return Ok(()),
         }
         payout.state = State::Cancelled;
-        save(&env, &Key::Payout(deposit), &payout);
+        put(&env, deposit, &payout);
         set_paused(&env, true);
         Ok(())
     }
@@ -310,13 +310,24 @@ fn find(env: &Env, deposit: &Deposit) -> Result<Payout, Error> {
     Payouts::payout(env.clone(), deposit.clone()).ok_or(Error::NoSuchPayout)
 }
 
+fn put(env: &Env, deposit: Deposit, payout: &Payout) {
+    save(env, &Key::Payout(deposit.clone()), payout);
+    Moved {
+        deposit,
+        to: payout.to.clone(),
+        amount: payout.amount,
+        state: payout.state.clone(),
+    }
+    .publish(env);
+}
+
 fn clear(env: &Env, deposit: Deposit) -> Result<(), Error> {
     let mut payout = find(env, &deposit)?;
     if payout.state != State::Held {
         return Err(Error::NotHeld);
     }
     payout.state = State::Cleared;
-    save(env, &Key::Payout(deposit), &payout);
+    put(env, deposit, &payout);
     Ok(())
 }
 
@@ -331,6 +342,7 @@ fn in_charge(env: &Env, caller: &Address) -> Result<(), Error> {
 
 fn set_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&Key::Paused, &paused);
+    Switched { paused }.publish(env);
 }
 
 fn propose(env: &Env, change: Change) {
@@ -341,6 +353,11 @@ fn propose(env: &Env, change: Change) {
         expires_at: ready_at + GRACE,
     };
     env.storage().instance().set(&Key::Proposal, &proposal);
+    Proposed {
+        change: proposal.change,
+        ready_at,
+    }
+    .publish(env);
 }
 
 /// Keeps what was used already, so changing the limit never makes room by itself.
@@ -349,6 +366,7 @@ fn put_limit(env: &Env, limit: i128) -> Result<(), Error> {
     (day.limit, week.limit) = (limit, weekly(limit)?);
     env.storage().instance().set(&Key::Meter, &day);
     env.storage().instance().set(&Key::Week, &week);
+    LimitSet { limit }.publish(env);
     Ok(())
 }
 
