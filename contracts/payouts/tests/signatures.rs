@@ -74,3 +74,40 @@ fn only_the_cosigner_can_record() {
         .try_record(&w.deposit(1), &w.deposit(77), &(w.now() + 60))
         .is_err());
 }
+
+#[test]
+fn asking_and_recording_can_be_one_step() {
+    let w = World::new();
+    let admit = |n: u32, amount: i128| {
+        w.gate.try_admit(
+            &w.deposit(n),
+            &w.alice,
+            &amount,
+            &w.deposit(77),
+            &(w.now() + 60),
+        )
+    };
+    assert_eq!(admit(1, 400), Ok(Ok(State::Cleared)));
+    let signed = w.gate.payout(&w.deposit(1)).unwrap().state;
+    assert!(matches!(signed, State::Signed(_)));
+    // The second time it says that a signature exists, and changes nothing.
+    assert_eq!(admit(1, 400), Ok(Ok(signed)));
+    assert_eq!(admit(2, 5_000), Ok(Ok(State::Held)));
+    assert_eq!(w.gate.payout(&w.deposit(2)).unwrap().state, State::Held);
+}
+
+#[test]
+fn nothing_is_signed_in_one_step_during_a_pause() {
+    let w = World::new();
+    w.gate.request(&w.deposit(1), &w.alice, &400);
+    w.gate.pause(&w.config.owner);
+    let until = w.now() + 60;
+    for n in [1, 2] {
+        assert_eq!(
+            w.gate
+                .admit(&w.deposit(n), &w.alice, &400, &w.deposit(77), &until),
+            State::Held
+        );
+    }
+    assert_eq!(w.gate.payout(&w.deposit(1)).unwrap().state, State::Cleared);
+}

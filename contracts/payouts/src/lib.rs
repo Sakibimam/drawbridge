@@ -130,23 +130,27 @@ impl Payouts {
     /// signature per payout can be usable at a time.
     pub fn record(env: Env, deposit: Deposit, tx: BytesN<32>, until: u64) -> Result<(), Error> {
         Self::config(env.clone()).cosigner.require_auth();
-        if Self::paused(env.clone()) {
-            return Err(Error::Paused);
+        write_down(&env, deposit, tx, until)
+    }
+
+    /// `request` and, if the payout is cleared, `record` in one transaction.
+    /// The answer is the state before signing, so `Cleared` means "sign it now".
+    pub fn admit(
+        env: Env,
+        deposit: Deposit,
+        to: Address,
+        amount: i128,
+        tx: BytesN<32>,
+        until: u64,
+    ) -> Result<State, Error> {
+        let state = Self::request(env.clone(), deposit.clone(), to, amount)?;
+        if state == State::Cleared {
+            if Self::paused(env.clone()) {
+                return Ok(State::Held);
+            }
+            write_down(&env, deposit, tx, until)?;
         }
-        let now = env.ledger().timestamp();
-        if until <= now || until > now + MAX_LIFE {
-            return Err(Error::BadExpiry);
-        }
-        let mut payout = find(&env, &deposit)?;
-        match payout.state {
-            State::Cleared => (),
-            State::Signed(ref last) if now > last.until => (),
-            State::Signed(_) => return Err(Error::StillValid),
-            _ => return Err(Error::NotCleared),
-        }
-        payout.state = State::Signed(Signature { tx, until });
-        put(&env, deposit, &payout);
-        Ok(())
+        Ok(state)
     }
 
     // ---- What people decide --------------------------------------------------
@@ -308,6 +312,26 @@ impl Payouts {
 
 fn find(env: &Env, deposit: &Deposit) -> Result<Payout, Error> {
     Payouts::payout(env.clone(), deposit.clone()).ok_or(Error::NoSuchPayout)
+}
+
+fn write_down(env: &Env, deposit: Deposit, tx: BytesN<32>, until: u64) -> Result<(), Error> {
+    if Payouts::paused(env.clone()) {
+        return Err(Error::Paused);
+    }
+    let now = env.ledger().timestamp();
+    if until <= now || until > now + MAX_LIFE {
+        return Err(Error::BadExpiry);
+    }
+    let mut payout = find(env, &deposit)?;
+    match payout.state {
+        State::Cleared => (),
+        State::Signed(ref last) if now > last.until => (),
+        State::Signed(_) => return Err(Error::StillValid),
+        _ => return Err(Error::NotCleared),
+    }
+    payout.state = State::Signed(Signature { tx, until });
+    put(env, deposit, &payout);
+    Ok(())
 }
 
 fn put(env: &Env, deposit: Deposit, payout: &Payout) {
