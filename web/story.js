@@ -1,47 +1,96 @@
-// The first screen. You rob a bridge, protect it, and try again. Every step is
-// a real transaction, and the co-signer is the same code as on a server.
+// The first page. You steal from a bridge, protect it, and try again. Every step
+// is a real transaction, and the second key is the same code as on a server.
 import {
-  FILLED, balance, createBridge, makeDeposit, payOut, turnOn, writePayout,
+  FILLED, LIMIT, balance, createBridge, makeDeposit, payOut, turnOn, writePayout,
 } from '../cosigner/demo.mjs';
-import { audit } from '../cosigner/audit.mjs';
 import { toHex } from '../cosigner/bytes.mjs';
+import { stroops } from '../cosigner/policy.mjs';
+import { readWallet } from '../cosigner/wallet.mjs';
 import { Chain, UNIT, units } from '../tools/chain.mjs';
 import replay from '../deployments/replay.json';
 import { link, make, onPress } from './doors.js';
-import { showRoom } from './room.js';
+import { readDrain, walletPage } from './drain.js';
+import { remember } from './mine.js';
 import { scene } from './scene.js';
+import { slips } from './slips.js';
 
 const $ = (query) => document.querySelector(query);
 const chain = new Chain('testnet');
 const other = new Chain('futurenet');
-const HAUL = 500_000n * UNIT;
-const HONEST = 250n * UNIT;
-const LARGE = 5_000n * UNIT;
+/** The amounts of the demo. Everything else on the page is read or worked out. */
+const HAUL = FILLED / 2n;
+const HONEST = LIMIT / 4n;
+const LARGE = 5n * LIMIT;
 const MIST = UNIT / 1_000n;
+const STEPS = ['Steal', 'Protect', 'Steal again', 'Pay in'];
 
+const start = $('#told').innerHTML;
+const invitation = $('#wait').textContent;
 const stage = $('#stage');
-const button = $('#act');
 const move = scene($('#scene'));
-const say = (text) => { $('#say').textContent = text; };
 let ready;
 let w;
-let refused = [];
-/** What the thief has. It never grows after the protection is on. */
-let loot = 0n;
 
-function offer(label, action) {
-  button.textContent = label;
-  let next;
-  onPress(button, async () => {
-    try {
-      next = await action();
-    } catch (error) {
-      console.error(error);
-      say('A test network did not answer as expected, and this step is not finished. Press the button again in a moment. ');
-      $('#say').append(link('Or look at a recorded run', `./proof.html?rulebook=${replay.with.rulebook}`));
-    }
-    if (next) queueMicrotask(() => offer(...next));
+const wait = (text) => {
+  $('#wait').textContent = text;
+  $('#wait').classList.toggle('busy', Boolean(text));
+};
+
+/** One title, one short text, one proof. */
+function tell(step, title, text, proof) {
+  const steps = $('#steps');
+  steps.hidden = false;
+  steps.replaceChildren(...STEPS.map((name, i) => {
+    const one = make('li', i < step ? 'done' : '', name);
+    if (i === step - 1) one.setAttribute('aria-current', 'step');
+    return one;
+  }));
+  const parts = [make('h1', 'said', title), ...[text].flat().map((one) => make('p', 'lead', one))];
+  if (proof) {
+    const line = make('p', 'proof');
+    line.append(link(...proof));
+    parts.push(line);
+  }
+  $('#told').replaceChildren(...parts);
+}
+
+/** Adds one line to the list of transactions. */
+function record(text, href) {
+  const li = make('li');
+  li.append(link(text, href));
+  $('#record ol').append(li);
+  $('#record').hidden = false;
+}
+
+/** `choices` are [label, action, quiet]. An action that fails can be pressed again. */
+function offer(...choices) {
+  const reuse = $('#act');
+  const list = choices.map(([label, action, quiet], i) => {
+    // The same button stays, or people with a keyboard would lose their place.
+    const button = i ? make('button') : reuse;
+    button.className = quiet ? 'quiet' : '';
+    button.textContent = label;
+    onPress(button, async () => {
+      const others = [...$('#buttons').children].filter((one) => one !== button);
+      others.forEach((one) => { one.disabled = true; });
+      try {
+        const next = await action();
+        wait('');
+        if (next) queueMicrotask(() => offer(...next));
+      } catch (error) {
+        console.error(error);
+        wait('');
+        $('#wait').append(
+          'The test network did not answer, so this step is not finished. Press the button again in a moment, or ',
+          link('look at a recorded run', `./proof.html?bridge=${replay.with.rulebook}`), '.',
+        );
+      } finally {
+        others.forEach((one) => { one.disabled = false; });
+      }
+    });
+    return button;
   });
+  $('#buttons').replaceChildren(...list);
 }
 
 /** Made when somebody looks around, so that the first press has less to wait for. */
@@ -49,208 +98,276 @@ const prepare = () => {
   ready ??= createBridge(chain, other).catch((error) => { ready = undefined; throw error; });
   return ready;
 };
-const wake = () => { prepare().catch(() => {}); };
+const wake = () => { prepare().then(count).catch(() => {}); };
 for (const sign of ['pointermove', 'keydown', 'touchstart', 'scroll']) addEventListener(sign, wake, { once: true, passive: true });
 
-async function count() {
+/** Reads who has how much. */
+async function count(bridge = w) {
   // Horizon runs behind the server that took the transaction.
   await chain.caughtUp((await chain.latest()).sequence);
-  const text = await balance(chain, w, w.thief);
-  $('#loot').textContent = `${units(BigInt(text.replace('.', '')))} COIN`;
+  const [left, stolen, paid] = await Promise.all([bridge.wallet, bridge.thief, bridge.customer]
+    .map(async (who) => stroops(await balance(chain, bridge, who))));
+  if (w && bridge !== w) return;
+  $('#bridge-has').textContent = units(left);
+  $('#thief-has').textContent = units(stolen);
+  $('#customer-has').textContent = units(paid);
+  $('#thief-has').parentElement.classList.toggle('bad', stolen > 0n);
+  $('#customer-has').parentElement.hidden = !paid;
+  $('#money').hidden = false;
+  bridge.left = left;
 }
 
-/** Transactions that the ledger has. Those stay there, so each is asked for once. */
-const landed = new Set();
-async function look(list) {
-  await Promise.all(list.map(({ state }) => state.tx).filter((tx) => tx && !landed.has(tx)).map(async (tx) => {
-    if (await w.signer.arrived(tx)) landed.add(tx);
-  }));
+/** The keys that Stellar has for the wallet now, and how many it wants. */
+async function showKeys() {
+  const { signers, thresholds } = await readWallet(chain, w.wallet.publicKey());
+  const owners = [
+    [w.wallet, 'The bridge', 'stolen by you'], [w.cosigner, 'Drawbridge', 'turns if a customer paid in'], [w.backup, 'Spare key', 'locked away by the bridge'],
+  ];
+  $('#keys').replaceChildren(...owners.filter(([key]) => signers.some((one) => one.key === key.publicKey() && one.weight)).map(([, name, text], i) => {
+    const li = make('li', i ? '' : 'bad');
+    li.innerHTML = '<svg viewBox="0 0 48 20" aria-hidden="true"><path d="M18 10h26M36 10v7M43 10v5"/><circle cx="10" cy="10" r="7"/></svg>';
+    li.append(make('strong', '', name), make('span', '', text));
+    return li;
+  }), make('li', 'needed', `Any payment needs ${thresholds.med_threshold} of these ${signers.filter((one) => one.weight).length} keys`));
+  $('#keys').hidden = false;
 }
 
-async function refresh(note) {
-  const [room, paused, list] = await Promise.all([w.rulebook.room(), w.rulebook.paused(), w.rulebook.latest()]);
-  await look(list);
-  const foot = make('div', 'foot');
-  const result = make('p', '', note ?? '');
-  result.setAttribute('role', 'status');
-  const check = make('button', 'quiet', 'Check the co-signer');
-  onPress(check, async () => {
-    const { paid, strange } = await audit(chain, w.rulebook);
-    result.textContent = strange.length
-      ? `${strange.length} payments are not in the rulebook.`
-      : `${paid.length} of ${paid.length} payouts since the protection are in the public rulebook. Nothing went around it.`;
-  });
-  foot.append(check, result, link('The rulebook on Stellar', `https://stellar.expert/explorer/testnet/contract/${w.rulebook.contract}`));
-  showRoom($('#room'), {
-    chain,
-    other,
-    code: 'COIN',
-    room,
-    paused,
-    list,
-    landed,
-    refused,
-    names: { [w.thief.publicKey()]: 'the thief', [w.customer.publicKey()]: 'a customer' },
-    actions: { approve, cancel, resume },
-    foot,
-  });
-}
+const thief = (amount) => ({ amount: units(amount), who: 'to the thief' });
+const customer = (amount, word) => ({ amount: units(amount), who: `${word} a customer` });
 
-async function rob() {
-  say('Preparing a bridge with 1,000,000 COIN. This takes about 20 seconds.');
+async function steal() {
+  wait('Making a test bridge for you. This takes about 20 seconds.');
   w = await prepare();
-  move('waiting', units(HAUL));
-  say('You sign one payment with the stolen key.');
-  // Pressing again after a lost answer must not rob twice.
+  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody compares the two' });
+  wait('You sign one payment with the stolen key.');
+  // Pressing again after a lost answer must not steal twice.
   w.theft ??= await writePayout(chain, w, { to: w.thief.publicKey(), amount: HAUL });
   try {
     await chain.submit(w.theft);
   } catch (error) {
     if (!await chain.arrived(toHex(w.theft.hash()))) { w.theft = undefined; throw error; }
   }
-  loot = HAUL;
   move('crossed');
-  stage.classList.add('robbed');
   await count();
-  say(`One key, one payment, and ${units(loot)} COIN are yours. Nothing asked where the money came from. Now you run the bridge. Protect what is left.`);
-  return ['Add the second key', protectIt];
+  const proof = chain.link(toHex(w.theft.hash()));
+  record('The thief takes the money with one key', proof);
+  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody compared the two. Paid.', tone: 'bad' });
+  tell(1, `You just stole ${units(HAUL)} coins`, 'One stolen key was enough. Nobody asked if a customer had paid in.', ['See your theft on Stellar', proof]);
+  return [['Add the second key', protectIt]];
 }
 
 async function protectIt() {
-  say('Writing the limits to Stellar.');
-  // The thief also tries what the ledger shows: a tiny deposit before a large payout.
+  wait('Now you run the bridge. Adding the second key takes about 25 seconds.');
+  $('#slips').hidden = true;
+  // The thief also tries what thieves do: a tiny real payment before a large theft.
   const tiny = w.tiny ?? makeDeposit(other, w, { to: w.thief.publicKey(), amount: MIST });
   tiny.catch?.(() => {});
-  if (!w.signer) await turnOn(chain, other, w, ({ text }) => say(`${text}.`));
+  if (!w.signer) await turnOn(chain, other, w, ({ hash }) => { if (hash) w.protection = hash; });
   w.tiny = await tiny;
-  stage.classList.remove('robbed');
+  remember(w.rulebook.contract);
   stage.classList.add('fixed');
   move();
-  await refresh();
-  say('Every payment needs two of three keys now. The money did not move, and the bridge works as before. You still have the stolen key.');
-  return ['Rob it again', robAgain];
+  await Promise.all([count(), showKeys()]);
+  const proof = chain.link(w.protection);
+  record('The wallet gets its second key', proof);
+  tell(2, 'Now it takes two keys', 'The bridge has one key and Drawbridge has the other. The money did not move. You still have the stolen key, so try again.', ['See the new keys on Stellar', proof]);
+  return [['Steal again', stealAgain]];
 }
 
-/** Tries one theft. The answer has to be a clear no. */
-async function attempt(order, reasonAlone) {
-  const entry = { to: w.thief.publicKey(), amount: order.amount };
+const WHY = {
+  'no-such-deposit': 'No such payment exists. Refused.',
+  'wrong-amount': 'The amounts are different. Refused.',
+};
+
+/** Tries one theft and returns the answer, which has to be a clear no. */
+async function attempt({ amount, deposit, paidIn }) {
+  const order = { to: w.thief.publicKey(), amount, deposit };
+  slips($('#slips'), { paidIn, wantsOut: thief(amount) });
   try {
-    if (reasonAlone) await chain.submit(await writePayout(chain, w, entry));
-    else await payOut(chain, w, { ...entry, deposit: order.deposit });
+    if (deposit) await payOut(chain, w, order);
+    else await chain.submit(await writePayout(chain, w, order));
   } catch (error) {
     if (error.name !== 'Refused' && error.name !== 'No') throw error;
-    refused.unshift({ ...entry, reason: reasonAlone ?? error.message, link: order.link });
+    const verdict = error.name === 'Refused' ? 'The second key is missing. Refused.' : WHY[error.code] ?? `${error.message}. Refused.`;
+    slips($('#slips'), { paidIn, wantsOut: thief(amount), verdict, tone: 'no' });
+    await new Promise((next) => { setTimeout(next, 1_800); });
     return;
   }
-  throw new Error('This payout should have been refused');
+  throw new Error('This payment should have been refused');
 }
 
-async function robAgain() {
-  refused = [];
-  move('waiting', units(FILLED - HAUL));
-  say('Three tricks: the stolen key alone, a deposit that does not exist, and a tiny real deposit.');
-  const left = FILLED - HAUL;
-  await attempt({ amount: left }, 'With the stolen key alone. The network wants a second signature.');
-  await attempt({ amount: left, deposit: 'ab'.repeat(32) });
-  await attempt({ amount: left, deposit: w.tiny, link: ['The tiny deposit', other.link(w.tiny)] });
+async function stealAgain() {
+  const amount = w.left;
+  const before = $('#thief-has').textContent;
+  $('#keys').hidden = true;
+  move('waiting', units(amount), true);
+  wait('First try: only the stolen key.');
+  await attempt({ amount });
   move('held');
-  await Promise.all([count(), refresh()]);
-  say('Refused three times. You got nothing more, and you did not even use up the limit. Now see that honest people still get their money.');
-  return ['Send 250 as a customer', honest];
+  wait('Second try: you make up a customer payment.');
+  await attempt({ amount, deposit: toHex(crypto.getRandomValues(new Uint8Array(32))) });
+  wait('Third try: you really pay in a tiny amount, and ask for everything.');
+  await attempt({ amount, deposit: w.tiny, paidIn: { amount: units(MIST), who: 'by the thief' } });
+  await count();
+  if ($('#thief-has').textContent !== before) throw new Error('The thief has more than before');
+  record('The tiny payment that did not help', other.link(w.tiny));
+  tell(3, 'Three tries, nothing stolen', 'The stolen key alone failed. A made-up payment failed. A tiny real payment failed too, because the amounts were different.');
+  return [['Pay in as a customer', honest]];
 }
 
-async function deposit(name, amount) {
+async function order(name, amount) {
   w[name] ??= { to: w.customer.publicKey(), amount };
   w[name].deposit ??= await makeDeposit(other, w, w[name]);
   return w[name];
 }
 
-async function honest() {
-  move();
-  move('waiting', '250');
-  say('A customer pays 250 to the bridge on the other network.');
-  const order = await deposit('order', HONEST);
-  say('Drawbridge found the deposit. It writes its decision to Stellar and signs.');
-  await finish(order);
-  move('crossed');
-  await refresh();
-  say('Paid. The payout on Stellar names the deposit on the other network, so anybody can compare the two. Now a real deposit that is far over the limit of 1,000 a day.');
-  return ['Send 5,000 as a customer', large];
-}
-
 /** Pays, also if an earlier try got through and only its answer was lost. */
-async function finish(order) {
+async function finish(one) {
   try {
-    return await payOut(chain, w, order);
+    return await payOut(chain, w, one);
   } catch (error) {
     if (error.name !== 'No' || !/already/.test(error.code)) throw error;
     // Signed is not paid. If it is not on the ledger, this step is not finished.
-    const { state } = await w.rulebook.payout(order.deposit);
+    const { state } = await w.rulebook.payout(one.deposit);
     if (!await w.signer.arrived(state.tx)) throw error;
     return { status: 'signed' };
   }
 }
 
-async function large() {
-  move();
-  move('waiting', '5,000');
-  say('A customer pays 5,000 to the bridge on the other network.');
-  await finish(await deposit('large', LARGE));
-  move('held');
-  await refresh();
-  say('The deposit is real, but the amount is unusual. So it waits, and you decide below: approve or cancel.');
-  $('#room').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  return ['Start again with a new bridge', restart];
+const paidTx = async (one) => chain.link((await w.rulebook.payout(one.deposit)).state.tx);
+
+/** The daily limit, as the public rules on Stellar have it now. */
+async function today() {
+  const { used, limit } = await w.rulebook.room();
+  const bar = make('div', 'bar');
+  const fill = make('span');
+  fill.style.width = `${Math.min(100, Number((used * 1000n) / limit) / 10)}%`;
+  bar.append(fill);
+  $('#today').replaceChildren(make('p', '', `Daily limit: ${units(used)} of ${units(limit)} used`), bar);
+  $('#today').hidden = false;
+  return limit;
 }
 
-/** A button in the control room failed. It stays, so that it can be pressed again. */
-const carefully = (action) => async (one) => {
-  try {
-    await action(one);
-  } catch (error) {
-    console.error(error);
-    await refresh('That did not work. Try again.').catch(() => {});
-  }
-};
-
-const approve = carefully(async (one) => {
-  const now = await w.rulebook.payout(one.deposit);
-  if (now.state.name === 'Held') await w.rulebook.approve(w.owner, one.deposit);
+async function honest() {
+  move();
+  move('waiting', units(HONEST));
+  slips($('#slips'), { paidIn: customer(HONEST, 'by'), wantsOut: customer(HONEST, 'to') });
+  wait(`A customer pays in ${units(HONEST)} on the other blockchain.`);
+  const one = await order('order', HONEST);
+  wait('Drawbridge looks for that payment.');
   await finish(one);
   move('crossed');
-  await refresh('Approved and paid. The approval is public.');
-  say('Approved and paid. Everybody can see that you decided it.');
-});
+  slips($('#slips'), {
+    paidIn: customer(HONEST, 'by'), wantsOut: customer(HONEST, 'to'), verdict: 'They match. Paid.', tone: 'good',
+  });
+  await count();
+  const proof = await paidTx(one);
+  record(`The customer pays in ${units(HONEST)}`, other.link(one.deposit));
+  record(`The customer gets ${units(HONEST)}`, proof);
+  tell(4, 'The customer got paid', `They paid in ${units(HONEST)}. Drawbridge found it, the amounts matched, and the second key turned. That is the whole idea: no payment in, no payment out.`, ['See the payment on Stellar', proof]);
+  return [['Try a very large payment', large], again];
+}
 
-const cancel = carefully(async (one) => {
-  await w.rulebook.cancel(w.guardian, one.deposit);
+async function large() {
+  move();
+  move('waiting', units(LARGE));
+  slips($('#slips'), { paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to') });
+  wait(`A customer pays in ${units(LARGE)} on the other blockchain.`);
+  const one = await order('large', LARGE);
+  wait('Drawbridge looks for that payment.');
+  await finish(one);
+  move('held');
+  const limit = await today();
+  slips($('#slips'), {
+    paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'They match, but it is over the daily limit. Waiting.', tone: 'late',
+  });
+  record(`Another customer payment of ${units(LARGE)}`, other.link(one.deposit));
+  tell(5, 'This one waits for you', `A customer really paid in ${units(LARGE)}, but only ${units(limit)} may leave in a day. You own this bridge. What do you say?`);
+  return [['Let it go', approve], ['Stop it', cancel, true]];
+}
+
+const mine = () => link('Check this bridge yourself', `./proof.html?bridge=${w.rulebook.contract}`);
+const last = (...choices) => {
+  const line = make('p', 'proof');
+  line.append(mine());
+  $('#told').append(line);
+  return [...choices, again];
+};
+
+async function approve() {
+  wait('Your yes is written to Stellar, then the money goes out.');
+  const now = await w.rulebook.payout(w.large.deposit);
+  if (now.state.name === 'Held') record('You say yes', chain.link((await w.rulebook.approve(w.owner, w.large.deposit)).hash));
+  await finish(w.large);
+  move('crossed');
+  slips($('#slips'), {
+    paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'You said yes. Paid.', tone: 'good',
+  });
+  await count();
+  const proof = await paidTx(w.large);
+  record(`The customer gets ${units(LARGE)}`, proof);
+  tell(5, 'You let it go', 'The customer has the money, and everybody can see that you said yes.', ['See the payment on Stellar', proof]);
+  return last();
+}
+
+async function cancel() {
+  wait('Your no is written to Stellar.');
+  const now = await w.rulebook.payout(w.large.deposit);
+  if (now.state.name === 'Held') record('You say no', chain.link((await w.rulebook.cancel(w.guardian, w.large.deposit)).hash));
   move('back');
-  await refresh('Cancelled, and all other payouts are paused until the owner resumes them.');
-  say('Cancelled. The same step paused every other payout, because a bad one rarely comes alone.');
-});
+  slips($('#slips'), {
+    paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'You said no. Stopped.', tone: 'no',
+  });
+  tell(5, 'You stopped everything', 'This payment will never go out, and all others wait too, because a bad one rarely comes alone.');
+  return last(['Open the bridge again', resume]);
+}
 
-const resume = carefully(async () => {
-  await w.rulebook.resume(w.owner);
-  await refresh('Payouts run again.');
-});
+async function resume() {
+  wait('Opening the bridge again.');
+  if (await w.rulebook.paused()) await w.rulebook.resume(w.owner);
+  $('#slips').hidden = true;
+  move();
+  tell(5, 'The bridge is open again', 'Customers get their money as before. The payment that you stopped stays stopped.');
+  return last();
+}
 
 async function restart() {
   ready = undefined;
-  refused = [];
-  loot = 0n;
-  $('#loot').textContent = '0 COIN';
-  $('#room').hidden = true;
-  stage.classList.remove('robbed', 'fixed');
-  move();
+  w = undefined;
+  for (const id of ['#slips', '#today', '#record', '#steps', '#keys', '#money']) $(id).hidden = true;
+  $('#record ol').replaceChildren();
+  $('#told').innerHTML = start;
+  $('#customer-has').parentElement.hidden = true;
+  $('#thief-has').parentElement.classList.remove('bad');
+  stage.classList.remove('fixed');
+  tempt();
   wake();
-  say('A new bridge with one key. You stole it.');
-  return ['Rob the bridge', rob];
+  queueMicrotask(() => { $('#wait').textContent = invitation; });
+  return [['Steal the money', steal]];
 }
+const again = ['Start again', restart, true];
 
-offer('Rob the bridge', rob);
-const done = $('#replayed');
-done.append(
-  link('All 95 thefts in one transaction', chain.link(replay.without.transaction)), ', ',
-  link('the protected wallet', `./proof.html?rulebook=${replay.with.rulebook}`), ', ',
-  link('the tiny deposit', other.link(replay.with.tinyDeposit)), '. Run it yourself with ', make('code', '', 'npm run replay'), '.',
+/** The first picture: money that is ready to leave. */
+const tempt = () => { move(); move('waiting', units(HAUL), true); };
+tempt();
+offer(['Steal the money', steal]);
+
+// What happened in December: read now, or from our copy if nobody answers.
+const day = new Date(replay.ranAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
+$('#without').textContent = units(stroops(replay.without.taken));
+$('#with').textContent = units(replay.with.taken);
+$('#refusals').textContent = `${Object.values(replay.with.answers).reduce((a, b) => a + b)} of ${replay.payments} payments refused.`;
+$('#replayed').append(
+  `Tried on ${day}, on a test network: `,
+  link('the theft with one key', chain.link(replay.without.transaction)), ' and ',
+  link('the protected wallet', `./proof.html?bridge=${replay.with.rulebook}`),
+  '. We do not know how the payments in December were made. In our try the thief can make the bridge sign anything and has one tiny real payment.',
 );
+const showDrain = (total, number, source) => {
+  $('#drain-total').textContent = total;
+  $('#drain-count').textContent = number;
+  $('#drain-source').replaceChildren(source, ' ', link('See the wallet.', walletPage));
+};
+readDrain()
+  .then(({ total, count: number }) => showDrain(units(total), number, 'These numbers were read from Stellar\'s public record just now.'))
+  .catch(() => showDrain(replay.total, replay.payments, 'Stellar did not answer just now, so these numbers are our copy.'));

@@ -99,7 +99,7 @@ async function rob() {
   const again = Boolean(world.drawbridge);
   say(again ? 'Trying the same four thefts again.' : 'Trying four thefts, one for each door.');
   move();
-  move('waiting', '1,000,000');
+  move('waiting', '1,000,000', true);
   try {
     await steal(chain, world, (name, result) => stamp(name, result));
   } finally {

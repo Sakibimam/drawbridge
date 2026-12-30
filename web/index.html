@@ -3,77 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drawbridge: no deposit, no payout</title>
-<meta name="description" content="Drawbridge is the second key for the wallet of a bridge. It signs a payout only when a real deposit matches.">
+<title>Drawbridge: a second key for crypto bridges</title>
+<meta name="description" content="One stolen key can empty a crypto bridge. Drawbridge adds a second key that only turns when a customer really paid in. Try to steal the money yourself.">
 <meta name="theme-color" content="#d5e1e3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="./proof.html">Check a wallet</a> <a href="./token.html">Check a token</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#how">How it works</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
 <main>
-  <section class="hero">
-    <header>
-      <h1>No deposit, no payout.</h1>
-      <p class="lead">A bridge takes your money on one blockchain and pays it out on another. Whoever steals the key of its wallet can empty it.</p>
-      <p class="lead"><strong>Drawbridge is the second key.</strong> It signs a payout only when a real deposit matches.</p>
-    </header>
-    <div id="story">
+  <section id="story" aria-label="Try it">
+    <div class="words">
+      <ol id="steps" aria-label="Steps" hidden></ol>
+      <div id="told" role="status">
+        <h1 id="title">Steal the key. Get nothing.</h1>
+        <p class="lead">A crypto bridge moves money from one blockchain to another. All that money sits in one wallet, and one stolen key can empty it.</p>
+        <p class="lead"><strong>Drawbridge adds a second key.</strong> It only turns when a customer really paid in.</p>
+      </div>
+      <div id="buttons"><button id="act">Steal the money</button></div>
+      <p id="wait" role="status">Try it yourself in two minutes. It is test money, and you need no account.</p>
+    </div>
+    <div class="picture">
       <div id="stage">
         <div id="scene"></div>
-        <p class="loot"><span>The thief has</span> <strong id="loot">0 COIN</strong></p>
+        <dl id="money" hidden>
+          <div><dt>Bridge has</dt><dd id="bridge-has">…</dd></div>
+          <div hidden><dt>Customer has</dt><dd id="customer-has">0</dd></div>
+          <div><dt>Thief has</dt><dd id="thief-has">…</dd></div>
+        </dl>
       </div>
-      <div class="desk">
-        <p id="say" role="status">You are a thief, and you stole the key of this bridge. Try it. It uses real transactions on Stellar's test network, and no real money.</p>
-        <button id="act">Rob the bridge</button>
-      </div>
+      <ul id="keys" hidden></ul>
+      <div id="slips" hidden></div>
+      <div id="today" hidden></div>
     </div>
   </section>
 
-  <section id="room" aria-label="Control room" hidden></section>
+  <details id="record" hidden>
+    <summary>See every step on Stellar's public record</summary>
+    <ol></ol>
+  </details>
 
-  <section class="text wide">
-    <h2>It happened on Stellar in December</h2>
-    <p>On 17 December 2026 a bridge wallet sent out 829,213,668 VELO in 95 payments. Its account has a single key. <a href="https://stellar.expert/explorer/public/account/GDC6UKBNH5KOYYYDYEJV5NASIS5SFW7LCAOQSC4RLBUMQ7PSKOYKTR3Q" target="_blank" rel="noopener">See the wallet on the ledger</a>. The Velo team <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called the transfers unauthorized</a>. Its first findings point to the bridge's own system for verifying transactions. That is the part that Drawbridge checks a second time.</p>
-    <p>We tried the same 95 amounts again with a test token.</p>
+  <section id="how">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li><h3>A customer pays in</h3><p>They send money to the bridge on one blockchain and expect it on another.</p></li>
+      <li><h3>Drawbridge looks for itself</h3><p>The bridge asks for money to go out. Drawbridge does not take its word. It looks for the customer's payment on the first blockchain.</p></li>
+      <li><h3>Same person, same amount?</h3><p>Then the second key turns and the money goes out. If anything is different, it stays where it is.</p></li>
+    </ol>
+  </section>
+
+  <section id="december">
+    <h2>In December it really happened</h2>
+    <p>On 17 December 2026 a bridge wallet on Stellar sent <strong><span id="drain-total">…</span> VELO</strong> away in <span id="drain-count">…</span> payments. The team behind VELO <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called them unauthorized</a>. That wallet had one key. <span id="drain-source"></span></p>
+    <p>We tried the same payments again with test money.</p>
     <dl id="drain">
-      <div><dt>One key, as it was</dt><dd><i class="all"></i><strong>829,213,668</strong> taken</dd></div>
-      <div><dt>Only a daily limit</dt><dd><i class="some"></i><strong>22,971,000</strong> taken</dd></div>
-      <div><dt>Drawbridge</dt><dd><strong>0</strong> taken, 95 of 95 refused</dd></div>
+      <div><dt>With one key</dt><dd><i class="all"></i><strong id="without"></strong> taken</dd></div>
+      <div><dt>With Drawbridge</dt><dd><i class="none"></i><strong id="with"></strong> taken. <span id="refusals"></span></dd></div>
     </dl>
-    <p id="replayed"></p>
-    <p class="note">The limit of 23,000,000 a day comes from the busiest day in the 90 days before. It would have held none of the normal payouts in that time. Its result comes from a test that plays the real payouts through our contract, as if every deposit check were fooled. We do not know which deposits existed on the other chain in December. The ledger shows 100 tiny payments on Stellar to the same wallet, most of them before the drain. In our replay we assume that the thief can make the bridge sign anything, and has one tiny real deposit on the other chain.</p>
+    <p id="replayed" class="note"></p>
+  </section>
 
-    <h2>The money never moves to us</h2>
-    <p>The wallet stays with the bridge. One transaction makes it need two of these three keys:</p>
-    <ul class="keys">
-      <li><strong>The bridge's key</strong> writes and signs every payout, as today.</li>
-      <li><strong>Drawbridge's key</strong> signs only what a deposit proves. It can do nothing alone.</li>
-      <li><strong>The backup key</strong> stays offline with the bridge. If Drawbridge is down or gone, the bridge can still pay.</li>
-    </ul>
-
-    <h2>What it checks before it signs</h2>
-    <ul>
-      <li>The deposit exists on the other chain. Drawbridge looks for itself and never asks the bridge.</li>
-      <li>The receiver and the amount are exactly the same. A tiny deposit does not open the door for a large payout.</li>
-      <li>The deposit was never used before.</li>
-      <li>All payouts together fit the daily limit. A larger one waits until the owner approves it.</li>
-      <li>It is one plain payment. Everything else the wallet could do is refused.</li>
-    </ul>
-    <p>The limit, every decision and every signature are written to a Stellar contract first. So <a href="./proof.html">anybody can check</a> that nothing went around it.</p>
-
-    <h2>What it cannot do</h2>
-    <ul>
-      <li>If a thief gets two of the three keys, the wallet is lost.</li>
-      <li>Drawbridge's key is on a server. If that server is hacked, the thief still needs a key of the bridge.</li>
-      <li>It reads deposits on Stellar networks today. Every other chain needs its own reader.</li>
-      <li>Nobody outside has audited it. It runs on test networks only.</li>
-    </ul>
-
-    <h2>Does your bridge print instead of paying out?</h2>
-    <p>Then it needs a limit on printing. Drawbridge has a contract for that too, for Axelar and LayerZero. <a href="./token.html">Check who can print a token</a>.</p>
+  <section id="questions">
+    <h2>Questions</h2>
+    <details><summary>Does Drawbridge hold the money?</summary><p>No. The money stays in the bridge's own wallet. Drawbridge holds one of three keys, and a payment needs two. Alone it can do nothing.</p></details>
+    <details><summary>What if Drawbridge breaks or disappears?</summary><p>The bridge keeps the third key in a safe place. With its own key and that one it can pay without us, and remove our key.</p></details>
+    <details><summary>What if Drawbridge is hacked?</summary><p>The thief has one key and needs two. If a thief gets two of the three keys, the wallet is lost.</p></details>
+    <details><summary>Why is there a daily limit?</summary><p>For everything that the other checks could miss. A very large payment waits until the owner says yes. Anybody the owner trusts can stop it.</p></details>
+    <details><summary>Is this demo real?</summary><p>The payments are real transactions on two test networks, and the balances are read from there. The money has no value. We chose the amounts, and your browser makes the keys for you and plays all sides. A real bridge runs the same code on its own server.</p></details>
+    <details><summary>Can a bridge use it today?</summary><p>Not with real money. It finds payments on Stellar networks only, other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
   </section>
 </main>
+<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Also from us: who can make more of a token?</a></footer>
 <script type="module" src="./story.js"></script>
 </body>
 </html>

@@ -20,12 +20,15 @@ const drawing = `
   </g>
 </svg>`;
 
-/** Returns `show(state, cargo)`. States: waiting, crossed, held, back or none. */
+/** Returns `show(state, cargo, stolen)`. States: waiting, crossed, held, back or none. */
 export function scene(place) {
   place.innerHTML = drawing;
-  return (state, cargo) => {
+  return (state, cargo, stolen = false) => {
     const truck = place.querySelector('.truck');
-    if (cargo !== undefined) place.querySelector('text').textContent = cargo;
+    if (cargo !== undefined) {
+      place.querySelector('text').textContent = cargo;
+      place.classList.toggle('stolen', stolen);
+    }
     truck.classList.toggle('drive', Boolean(state));
     place.classList.remove('waiting', 'crossed', 'held', 'back');
     truck.getBoundingClientRect(); // applies the start position before it moves
