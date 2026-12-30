@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
   Account, Asset, BASE_FEE, Claimant, Keypair, Memo, MuxedAccount, Networks, Operation, TransactionBuilder,
@@ -35,9 +36,11 @@ const refused = (envelope, code) => assert.throws(
 
 test('reads an honest payout', () => {
   const tx = build();
+  // The hash is worked out here again, because the public record is only worth
+  // something if it names the right transaction.
   const { to, amount, deposit: named, hash, until } = readPayout(tx.toXDR(), rules);
   assert.deepEqual({ to, amount, named, hash, until }, {
-    to: alice.publicKey(), amount: 125_000_000n, named: deposit, hash: tx.hash().toString('hex'), until: now + 60,
+    to: alice.publicKey(), amount: 125_000_000n, named: deposit, hash: createHash('sha256').update(tx.signatureBase()).digest('hex'), until: now + 60,
   });
 });
 

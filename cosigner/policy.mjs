@@ -67,7 +67,7 @@ export function readPayout(envelope, { wallet, bridgeKey, asset, passphrase, now
     to: payment.destination,
     amount: stroops(payment.amount),
     deposit: Buffer.from(tx.memo.value).toString('hex'),
-    hash: hash.toString('hex'),
+    hash: Buffer.from(hash).toString('hex'),
     until,
     tx,
   };
