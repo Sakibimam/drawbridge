@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawbridge: check a protected wallet</title>
+<meta name="description" content="See how much can leave a protected wallet today, and whether every payout was allowed.">
+<meta name="theme-color" content="#d5e1e3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<nav><a class="name" href="./index.html">Drawbridge</a> <a href="./proof.html" aria-current="page">Check a wallet</a> <a href="./token.html">Check a token</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<main>
+  <header>
+    <h1>Is this bridge's wallet safe?</h1>
+    <p class="lead">See how much can leave it today, and whether every payout was allowed. This reads public records and trusts nobody, also not us.</p>
+    <form id="ask">
+      <label for="rulebook">Rulebook contract of the wallet</label>
+      <div class="field">
+        <input id="rulebook" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="C…">
+        <button>Check</button>
+      </div>
+    </form>
+  </header>
+  <section id="answer" tabindex="-1" aria-live="polite" aria-label="Result"></section>
+  <section id="room" aria-label="Payouts" hidden></section>
+</main>
+<script type="module" src="./proof.js"></script>
+</body>
+</html>
