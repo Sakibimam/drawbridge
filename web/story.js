@@ -102,7 +102,7 @@ async function protectIt() {
   // The thief also tries what the ledger shows: a tiny deposit before a large payout.
   const tiny = w.tiny ?? makeDeposit(other, w, { to: w.thief.publicKey(), amount: MIST });
   tiny.catch?.(() => {});
-  if (!w.signer) await turnOn(chain, other, w, replay.code, ({ text }) => say(`${text}.`));
+  if (!w.signer) await turnOn(chain, other, w, ({ text }) => say(`${text}.`));
   w.tiny = await tiny;
   stage.classList.remove('robbed');
   stage.classList.add('fixed');

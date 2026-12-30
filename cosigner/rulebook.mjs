@@ -1,7 +1,14 @@
 // Talks to one payouts contract, the public record of what may be paid.
 import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { arg } from '../tools/chain.mjs';
+import { instances } from '../tools/contracts.mjs';
 import { fromHex, toHex } from './bytes.mjs';
+
+/**
+ * Hash of artifacts/payouts.wasm. Anybody can write a contract that says "all
+ * good", so only this code is believed. It cannot be replaced after creation.
+ */
+export const CODE = 'a7898d74b6536ec39d622b652851b2ad5f450678cdb4c410e37b5216752a15a0';
 
 const bytes = (value) => arg.bytes(fromHex(value));
 
@@ -22,8 +29,7 @@ export class Rulebook {
     Object.assign(this, { chain, contract });
   }
 
-  /** `code` is the hash of the contract's code, in hex. */
-  static async deploy(chain, payer, code, {
+  static async deploy(chain, payer, {
     wallet, token, owner, guardians, cosigner, window, wait, limit,
   }) {
     const config = struct({
@@ -35,7 +41,12 @@ export class Rulebook {
       window: arg.u64(window),
       wait: arg.u64(wait),
     });
-    return new Rulebook(chain, await chain.deploy(payer, fromHex(code), [config, arg.i128(limit)]));
+    return new Rulebook(chain, await chain.deploy(payer, fromHex(CODE), [config, arg.i128(limit)]));
+  }
+
+  /** Whether this contract runs our code. */
+  async genuine() {
+    return (await instances(this.chain, [this.contract])).get(this.contract)?.hash === CODE;
   }
 
   async admit(key, { deposit, to, amount, hash, until }) {

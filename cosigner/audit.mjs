@@ -1,7 +1,8 @@
 // Checks the co-signer. Everything it signed has to be in the public rulebook,
 // so this needs no permission and no trust, only two public lists.
+import { Asset } from '@stellar/stellar-sdk';
 import { fromBase64, toHex } from './bytes.mjs';
-import { stroops } from './policy.mjs';
+import { No, stroops } from './policy.mjs';
 import { readWallet } from './wallet.mjs';
 
 /** What can leave the money alone. Everything else is worth a look. */
@@ -10,6 +11,8 @@ const HARMLESS = new Set(['change_trust', 'manage_data', 'bump_sequence', 'set_o
 const isProtection = (one) => one.type === 'set_options' && one.high_threshold === 2 && one.med_threshold === 2;
 
 export async function audit(chain, rulebook) {
+  // Everything below believes the rulebook, so this comes first.
+  if (!await rulebook.genuine()) throw new No('unknown-code', 'This contract is not a Drawbridge rulebook, so nothing it says counts');
   const [config, list] = await Promise.all([rulebook.config(), rulebook.all()]);
   const { wallet } = config;
   const book = new Map(list.map((one) => [one.deposit, one]));
@@ -47,7 +50,10 @@ export async function audit(chain, rulebook) {
 
   const keys = await readWallet(chain, wallet);
   const weak = [];
-  const { thresholds, signers, offers } = keys;
+  const { thresholds, signers, offers, balances } = keys;
+  const asset = balances.filter((one) => one.asset_code).map((one) => new Asset(one.asset_code, one.asset_issuer))
+    .find((one) => one.contractId(chain.network.passphrase) === config.token);
+  if (!asset) weak.push('The wallet does not hold the asset that the rulebook is for');
   if (!protectedAt) weak.push('The wallet was never protected');
   for (const name of ['low_threshold', 'med_threshold', 'high_threshold']) {
     if (thresholds[name] !== 2) weak.push(`${name.replace('_', ' ')} is ${thresholds[name]} and should be 2`);
@@ -57,5 +63,5 @@ export async function audit(chain, rulebook) {
   if (able.length > 3) weak.push('More than three keys can sign');
   if (!able.some(({ key }) => key === config.cosigner)) weak.push('The co-signer has no key to this wallet');
   if (offers.length) weak.push('The wallet has open offers, which need no signature');
-  return { config, protectedAt, paid, strange, weak };
+  return { config, code: asset?.code ?? 'units', protectedAt, paid, strange, weak };
 }

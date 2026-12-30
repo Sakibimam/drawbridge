@@ -50,8 +50,8 @@ export async function writePayout(chain, w, { to, amount, deposit, life = 90 }) 
 }
 
 /** Turns the protection on. The money stays where it is. */
-export async function turnOn(chain, other, w, code, report = () => {}, watch = () => {}) {
-  w.rulebook ??= await Rulebook.deploy(chain, w.owner, code, {
+export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
+  w.rulebook ??= await Rulebook.deploy(chain, w.owner, {
     wallet: w.wallet.publicKey(),
     token: w.asset.contractId(chain.network.passphrase),
     owner: w.owner.publicKey(),

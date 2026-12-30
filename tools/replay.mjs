@@ -8,7 +8,7 @@ import { Asset, Operation } from '@stellar/stellar-sdk';
 import {
   createBridge, makeDeposit, money, turnOn, writePayout,
 } from '../cosigner/demo.mjs';
-import { toHex } from '../cosigner/bytes.mjs';
+import { CODE } from '../cosigner/rulebook.mjs';
 import { Chain, units } from './chain.mjs';
 import { upload } from './deployment.mjs';
 
@@ -19,8 +19,8 @@ const total = drain.reduce((sum, one) => sum + one, 0n);
 const chain = new Chain('testnet');
 const other = new Chain('futurenet');
 
-const [w, wasm] = await Promise.all([
-  createBridge(chain, other), chain.newAccount().then((payer) => upload(chain, payer, 'payouts')).then(toHex),
+const [w] = await Promise.all([
+  createBridge(chain, other), chain.newAccount().then((payer) => upload(chain, payer, 'payouts')),
 ]);
 const fill = () => chain.send(w.issuer, Operation.payment({ destination: w.wallet.publicKey(), asset: w.asset, amount: money(total) }));
 const thief = w.thief.publicKey();
@@ -39,7 +39,7 @@ const before = await have();
 console.log(`Without: ${drain.length} payments, the thief has ${before} COIN  ${chain.link(robbed)}`);
 
 const [refill] = await Promise.all([fill(), other.latest()]);
-await turnOn(chain, other, w, wasm);
+await turnOn(chain, other, w);
 const tiny = await makeDeposit(other, w, { to: thief, amount: 10_000n });
 const answers = {};
 for (const amount of drain) {
@@ -58,7 +58,7 @@ const gained = Number(await have()) - Number(before);
 console.log(`With: ${JSON.stringify(answers)}, the thief got ${gained} more. Alone, the stolen key is "${refused}"`);
 writeFileSync(file('deployments/replay.json'), `${JSON.stringify({
   ranAt: new Date().toISOString(),
-  code: wasm,
+  code: CODE,
   payments: drain.length,
   total: units(total),
   without: { taken: before, transaction: robbed },

@@ -6,7 +6,6 @@ import {
 } from '../cosigner/demo.mjs';
 import { readWallet, weakSpots } from '../cosigner/wallet.mjs';
 import { audit } from '../cosigner/audit.mjs';
-import { toHex } from '../cosigner/bytes.mjs';
 import { Chain, UNIT } from './chain.mjs';
 import { upload } from './deployment.mjs';
 
@@ -16,9 +15,9 @@ const started = Date.now();
 const done = (text) => console.log(`${String(Math.round((Date.now() - started) / 1000)).padStart(4)}s  ✓ ${text}`);
 const no = (code) => (error) => error.name === 'No' && error.code === code;
 
-const [w, wasm, ...payers] = await Promise.all([
+const [w, , ...payers] = await Promise.all([
   createBridge(chain, other),
-  chain.newAccount().then((payer) => upload(chain, payer, 'payouts')).then(toHex),
+  chain.newAccount().then((payer) => upload(chain, payer, 'payouts')),
   ...Array.from({ length: 4 }, () => other.newAccount()),
 ]);
 const [customer, thief] = [w.customer.publicKey(), w.thief.publicKey()];
@@ -32,7 +31,7 @@ const small = { to: thief, amount: UNIT / 1_000n };
 const large = { to: customer, amount: 5n * LIMIT };
 const doubt = { to: customer, amount: 2n * LIMIT };
 await Promise.all([
-  turnOn(chain, other, w, wasm),
+  turnOn(chain, other, w),
   ...[order, small, large, doubt].map(async (one, i) => { one.deposit = await makeDeposit(other, w, one, payers[i]); }),
 ]);
 assert.deepEqual(weakSpots(await readWallet(chain, w.wallet.publicKey()), {

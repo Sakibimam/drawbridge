@@ -27,6 +27,7 @@ export async function fromSettings(settings, key, report) {
   const asset = new Asset(code, issuer);
   const config = await rulebook.config();
   const wrong = [];
+  if (!await rulebook.genuine()) wrong.push('The rulebook runs code that we do not know');
   if (config.wallet !== settings.wallet) wrong.push('The rulebook belongs to another wallet');
   if (config.cosigner !== key.publicKey()) wrong.push('The rulebook names another co-signer');
   if (config.token !== asset.contractId(chain.network.passphrase)) wrong.push('The rulebook is for another asset');

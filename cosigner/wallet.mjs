@@ -25,7 +25,7 @@ export async function readWallet(chain, wallet) {
     chain.patiently(() => chain.horizon.loadAccount(wallet)),
     chain.patiently(() => chain.horizon.offers().forAccount(wallet).limit(1).call()),
   ]);
-  return { signers: account.signers, thresholds: account.thresholds, offers: offers.records };
+  return { signers: account.signers, thresholds: account.thresholds, balances: account.balances, offers: offers.records };
 }
 
 /**
