@@ -31,6 +31,7 @@
     "test:setup": "node tools/test-setup.mjs",
     "test:resume": "node tools/test-resume.mjs",
     "test:lock": "node tools/test-lock.mjs",
+    "test:cosigner": "node tools/test-cosigner.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },
   "dependencies": {
