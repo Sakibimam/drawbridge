@@ -38,9 +38,10 @@ async function check(contract) {
     const good = !result.strange.length && !result.weak.length;
     const verdict = make('div', 'verdict');
     verdict.append(
-      make('h2', '', good ? 'Nothing sneaked out.' : 'Something is wrong here.'),
+      make('h2', '', good ? 'Nothing sneaked out since the second key.' : 'Something is wrong here.'),
       make('p', '', since(result)),
       link('See the wallet on Stellar', `https://stellar.expert/explorer/testnet/account/${result.config.wallet}`),
+      ...(result.unseenBefore ? [make('p', 'note', `Public servers forget. We cannot see if somebody got a permission to spend from this wallet before ${result.unseenBefore.toLocaleDateString('en-GB', { dateStyle: 'long' })}.`)] : []),
       ...result.weak.map((text) => make('p', 'stamp bad', text)),
     );
     for (const one of result.strange) {
