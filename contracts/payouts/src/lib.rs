@@ -10,6 +10,8 @@
 //!    real, so its owner should get the money after a person looked at it.
 //! 4. **Stopping is instant.** The owner and each guardian can cancel a payout
 //!    or pause all of them. Only the owner can approve or resume.
+//! 5. **Allowing more waits in public.** A higher limit or another co-signer
+//!    takes effect only after a wait, and each guardian can stop it.
 //!
 //! This contract never holds money and has no key to the wallet.
 #![no_std]
@@ -33,6 +35,8 @@ const KEEP: u32 = 518_400;
 /// who stays just under it is noticed.
 const WEEK: i128 = 3;
 const MAX_GUARDIANS: u32 = 9;
+/// How long a change can be applied once it is ready.
+const GRACE: u64 = 7 * DAY;
 /// The longest life of a signed transaction in seconds.
 const MAX_LIFE: u64 = 300;
 
@@ -43,6 +47,7 @@ enum Key {
     Week,
     Count,
     Paused,
+    Proposal,
     Payout(Deposit),
     /// The deposits in the order in which they were presented.
     Nth(u32),
@@ -196,6 +201,63 @@ impl Payouts {
         set_paused(&env, false);
     }
 
+    /// A lower limit applies at once and ends any waiting change. A higher one
+    /// has to wait.
+    pub fn set_limit(env: Env, limit: i128) -> Result<(), Error> {
+        Self::config(env.clone()).owner.require_auth();
+        if limit < 0 {
+            return Err(Error::BadAmount);
+        }
+        weekly(limit)?;
+        if limit > meters(&env).0.limit {
+            propose(&env, Change::Limit(limit));
+            return Ok(());
+        }
+        env.storage().instance().remove(&Key::Proposal);
+        put_limit(&env, limit)
+    }
+
+    pub fn set_cosigner(env: Env, cosigner: Address) -> Result<(), Error> {
+        let config = Self::config(env.clone());
+        config.owner.require_auth();
+        if [&config.owner, &config.wallet].contains(&&cosigner)
+            || config.guardians.contains(&cosigner)
+        {
+            return Err(Error::RoleConflict);
+        }
+        propose(&env, Change::Cosigner(cosigner));
+        Ok(())
+    }
+
+    /// Anybody can apply a change that has waited long enough.
+    pub fn apply(env: Env) -> Result<(), Error> {
+        let proposal = Self::proposal(env.clone()).ok_or(Error::NoChange)?;
+        let now = env.ledger().timestamp();
+        if now < proposal.ready_at {
+            return Err(Error::TooEarly);
+        }
+        if now >= proposal.expires_at {
+            return Err(Error::Expired);
+        }
+        env.storage().instance().remove(&Key::Proposal);
+        match proposal.change {
+            Change::Limit(limit) => put_limit(&env, limit)?,
+            Change::Cosigner(cosigner) => {
+                let mut config = Self::config(env.clone());
+                config.cosigner = cosigner;
+                env.storage().instance().set(&Key::Config, &config);
+            }
+        }
+        Ok(())
+    }
+
+    /// Each guardian and the owner can stop a waiting change.
+    pub fn stop(env: Env, caller: Address) -> Result<(), Error> {
+        in_charge(&env, &caller)?;
+        env.storage().instance().remove(&Key::Proposal);
+        Ok(())
+    }
+
     // ---- What everybody can read ---------------------------------------------
 
     pub fn config(env: Env) -> Config {
@@ -204,6 +266,10 @@ impl Payouts {
 
     pub fn paused(env: Env) -> bool {
         env.storage().instance().get(&Key::Paused).unwrap_or(false)
+    }
+
+    pub fn proposal(env: Env) -> Option<Proposal> {
+        env.storage().instance().get(&Key::Proposal)
     }
 
     pub fn room(env: Env) -> Room {
@@ -265,6 +331,25 @@ fn in_charge(env: &Env, caller: &Address) -> Result<(), Error> {
 
 fn set_paused(env: &Env, paused: bool) {
     env.storage().instance().set(&Key::Paused, &paused);
+}
+
+fn propose(env: &Env, change: Change) {
+    let ready_at = env.ledger().timestamp() + Payouts::config(env.clone()).wait;
+    let proposal = Proposal {
+        change,
+        ready_at,
+        expires_at: ready_at + GRACE,
+    };
+    env.storage().instance().set(&Key::Proposal, &proposal);
+}
+
+/// Keeps what was used already, so changing the limit never makes room by itself.
+fn put_limit(env: &Env, limit: i128) -> Result<(), Error> {
+    let (mut day, mut week) = meters(env);
+    (day.limit, week.limit) = (limit, weekly(limit)?);
+    env.storage().instance().set(&Key::Meter, &day);
+    env.storage().instance().set(&Key::Week, &week);
+    Ok(())
 }
 
 fn weekly(limit: i128) -> Result<i128, Error> {

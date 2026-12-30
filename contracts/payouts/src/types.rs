@@ -24,6 +24,9 @@ pub enum Error {
     /// It still does not fit the limit.
     OverLimit = 311,
     Paused = 312,
+    TooEarly = 313,
+    NoChange = 314,
+    Expired = 315,
 }
 
 #[contracttype]
@@ -87,3 +90,20 @@ pub struct Room {
 
 /// The hash of the transaction on the other chain that brought the money.
 pub type Deposit = BytesN<32>;
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// A higher limit. Lower ones apply at once.
+    Limit(i128),
+    /// Another key signs from now on. The wallet has to be changed as well.
+    Cosigner(Address),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proposal {
+    pub change: Change,
+    pub ready_at: u64,
+    pub expires_at: u64,
+}
