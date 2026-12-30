@@ -99,7 +99,7 @@ const ways = {
   allowance: async (w) => {
     await w.contract();
     const { sequence } = await chain.rpc.getLatestLedger();
-    await chain.call(w.issuer, w.token, 'approve', arg.address(w.issuer.publicKey()), arg.address(w.thief.publicKey()), arg.i128(UNIT), arg.u32(sequence + 10_000));
+    await chain.call(w.issuer, w.token, 'approve', arg.address(w.issuer.publicKey()), arg.address(w.thief.publicKey()), arg.i128(UNIT), arg.u32(sequence + 2_000_000));
     await chain.send(w.issuer, lockMain);
     if (w.leave) return undefined;
     return (await chain.call(w.thief, w.token, 'transfer_from', arg.address(w.thief.publicKey()), arg.address(w.issuer.publicKey()), arg.address(w.thief.publicKey()), arg.i128(UNIT))).hash;

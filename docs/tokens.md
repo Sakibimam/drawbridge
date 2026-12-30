@@ -48,7 +48,7 @@ A locked main key is not enough. Each row was reproduced on testnet with an asse
 | A transaction that was approved before the lock | [printed](https://stellar.expert/explorer/testnet/tx/93250e4bbd7775c5168c62c3663f3145302f83a4ded5716d9c04407b7fbb0be7) |
 | A message that was signed before | [printed](https://stellar.expert/explorer/testnet/tx/69560592505cb3dd563b2053cbedeac05c307a0d306d5c7fe65f416ace02fbaf) |
 | An open sale by the issuer | [printed](https://stellar.expert/explorer/testnet/tx/ae0bfcaa2abe874eda14a80318b85a7f0dfbd17e85d311c8ac8f96a72b6f4590) |
-| A spending permission from the issuer | [printed](https://stellar.expert/explorer/testnet/tx/eb482efb270ea45624eb4dc8b5e7c412ac9300b6d1c681eeb0c60b02edbda3cd) |
+| A spending permission from the issuer | [printed](https://stellar.expert/explorer/testnet/tx/de94cfc30cf9be8bf0eba4eb58600bcff1883263575de3617f760fa255bbf886) |
 | Another account is the admin of the token contract | [printed](https://stellar.expert/explorer/testnet/tx/f10c5c6987af058d88236ccb5a21e39a7dda7a989b23a0a44e2792b3d4211c82) |
 | A contract is the admin and prints by its own rules | [printed](https://stellar.expert/explorer/testnet/tx/0d51371eaf7b8587f74899df99b48e8a627a9918e9e348ee5cea6f31bbb7488a) |
 | The code of that contract is replaced | [printed](https://stellar.expert/explorer/testnet/tx/cb06041ca67338b7c2c31d1edec6c9b3cb899245a8ee6a7943acc2b067b2bf71) |
