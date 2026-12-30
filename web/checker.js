@@ -36,7 +36,9 @@ export function startChecker() {
   });
   document.querySelectorAll('[data-asset]').forEach((button) => {
     button.onclick = () => ask(button.dataset.asset);
+    button.disabled = false;
   });
+  form.querySelector('button').disabled = false;
   const shared = () => {
     let hash = '';
     try { hash = decodeURIComponent(location.hash); } catch { /* not a link of ours */ }

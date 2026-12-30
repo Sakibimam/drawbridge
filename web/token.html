@@ -18,15 +18,15 @@
     <label for="asset">Name or address of the token</label>
     <div class="field">
       <input id="asset" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="USDC">
-      <button>Check</button>
+      <button disabled>Check</button>
     </div>
     <ul id="choices" aria-label="Tokens with that name" aria-live="polite"></ul>
   </form>
   <p class="examples">Try
-    <button class="plain" type="button" data-asset="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>,
-    <button class="plain" type="button" data-asset="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>,
-    <button class="plain" type="button" data-asset="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button> or
-    <button class="plain" type="button" data-asset="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>.
+    <button disabled class="plain" type="button" data-asset="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>,
+    <button disabled class="plain" type="button" data-asset="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>,
+    <button disabled class="plain" type="button" data-asset="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button> or
+    <button disabled class="plain" type="button" data-asset="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>.
     Or <a href="#trial">break one yourself</a>.</p>
 </header>
 
@@ -42,7 +42,7 @@
     </div>
     <div class="desk">
       <p id="say" role="status">Everything here happens on Stellar's testnet, with real transactions.</p>
-      <button id="act">Make my test token</button>
+      <button disabled id="act">Make my test token</button>
     </div>
     <h3 id="trial-verdict"></h3>
     <div id="trial-doors"></div>
@@ -63,7 +63,7 @@
     <summary>For people who run a bridge</summary>
     <h2>With a real bridge</h2>
     <p>The hacked bridge above is our own demo contract. This one is not: the SAFE token is connected to Axelar's testnet, whose code we did not change. It sends one coin to Axelar and back to Stellar.</p>
-    <button id="axelar-act" type="button">Send 1 SAFE through Axelar</button>
+    <button disabled id="axelar-act" type="button">Send 1 SAFE through Axelar</button>
     <p id="axelar-say" role="status"></p>
     <p id="axelar-clock" aria-hidden="true"></p>
     <ol id="axelar-receipts" aria-label="Your Axelar transactions"></ol>
@@ -77,7 +77,7 @@
       <input id="held-drawbridge" autocomplete="off" spellcheck="false">
       <label for="held-address">Your address</label>
       <input id="held-address" autocomplete="off" spellcheck="false">
-      <button>Show my transfers</button>
+      <button disabled>Show my transfers</button>
     </form>
     <div id="held" role="status"></div>
 

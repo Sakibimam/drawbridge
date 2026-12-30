@@ -75,6 +75,7 @@ function ask() {
 const mine = last();
 $('#which').append('Try ', ...(mine ? [choice('the bridge you protected', mine), ' or '] : []), choice('our example', example.rulebook), '.');
 $('#ask').onsubmit = (event) => { event.preventDefault(); ask(); };
+$('#ask button').disabled = false;
 
 const params = new URLSearchParams(location.search);
 input.value = params.get('bridge') ?? params.get('rulebook') ?? mine ?? example.rulebook;

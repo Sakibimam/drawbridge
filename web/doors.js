@@ -25,6 +25,8 @@ export const make = (tag, className, text) => {
  */
 export function onPress(button, action) {
   let running = false;
+  // The page shows its buttons before its code has loaded. They are off until now.
+  button.disabled = false;
   button.removeAttribute('aria-disabled');
   button.onclick = async () => {
     if (running) return;
