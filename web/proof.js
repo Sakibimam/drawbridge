@@ -49,7 +49,9 @@ async function check(contract) {
       verdict.append(line);
     }
     answer.replaceChildren(verdict);
-    showRoom($('#room'), { chain, code: result.code, room, paused, list });
+    showRoom($('#room'), {
+      chain, code: result.code, room, paused, list, landed: new Set(result.paid.map(({ hash }) => hash)),
+    });
   } catch (error) {
     if (mine !== asked) return;
     console.error(error);

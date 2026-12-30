@@ -3,7 +3,7 @@ import { units } from '../tools/chain.mjs';
 import { link, make, onPress } from './doors.js';
 
 const LABEL = {
-  Signed: 'Paid', Cleared: 'Allowed', Held: 'Waiting for the owner', Cancelled: 'Cancelled', refused: 'Refused',
+  Signed: 'Signed', Cleared: 'Allowed', Held: 'Waiting for the owner', Cancelled: 'Cancelled', refused: 'Refused',
 };
 const LOOK = {
   Signed: 'closed', Cleared: 'closed', Held: 'capped', Cancelled: 'open', refused: 'open',
@@ -37,7 +37,7 @@ function row({ title, look, lines, links = [], actions = [] }) {
  * turned down. Without `actions` the room is only for reading.
  */
 export function showRoom(place, {
-  chain, other, code, room, paused, list, refused = [], names = {}, actions, foot,
+  chain, other, code, room, paused, list, landed = new Set(), refused = [], names = {}, actions, foot,
 }) {
   const share = room.limit ? Number((room.used * 1000n) / room.limit) / 10 : 0;
   const head = make('div', 'gauge');
@@ -58,10 +58,12 @@ export function showRoom(place, {
 
   const who = (address) => names[address] ?? short(address);
   const entries = make('ul', 'entries');
+  // A signature is no payment yet. Only the ledger says that it arrived.
+  const label = ({ state }) => (landed.has(state.tx) ? 'Paid' : LABEL[state.name]);
   // What needs a decision comes first.
   const waits = (one) => one.state.name === 'Held';
   const known = (some) => some.map((one) => row({
-    title: { text: `${units(one.amount)} ${code} to ${who(one.to)}`, state: LABEL[one.state.name] },
+    title: { text: `${units(one.amount)} ${code} to ${who(one.to)}`, state: label(one) },
     look: LOOK[one.state.name],
     lines: waits(one) ? ['A real deposit is behind it, but it is over the limit.'] : [],
     links: [

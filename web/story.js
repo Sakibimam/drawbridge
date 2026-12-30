@@ -4,6 +4,7 @@ import {
   FILLED, balance, createBridge, makeDeposit, payOut, turnOn, writePayout,
 } from '../cosigner/demo.mjs';
 import { audit } from '../cosigner/audit.mjs';
+import { toHex } from '../cosigner/bytes.mjs';
 import { Chain, UNIT, units } from '../tools/chain.mjs';
 import replay from '../deployments/replay.json';
 import { link, make, onPress } from './doors.js';
@@ -36,7 +37,8 @@ function offer(label, action) {
       next = await action();
     } catch (error) {
       console.error(error);
-      say('A test network did not answer as expected, and this step is not finished. Press the button again.');
+      say('A test network did not answer as expected, and this step is not finished. Press the button again in a moment. ');
+      $('#say').append(link('Or look at a recorded run', `./proof.html?rulebook=${replay.with.rulebook}`));
     }
     if (next) queueMicrotask(() => offer(...next));
   });
@@ -51,12 +53,23 @@ const wake = () => { prepare().catch(() => {}); };
 for (const sign of ['pointermove', 'keydown', 'touchstart', 'scroll']) addEventListener(sign, wake, { once: true, passive: true });
 
 async function count() {
+  // Horizon runs behind the server that took the transaction.
+  await chain.caughtUp((await chain.latest()).sequence);
   const text = await balance(chain, w, w.thief);
   $('#loot').textContent = `${units(BigInt(text.replace('.', '')))} COIN`;
 }
 
+/** Transactions that the ledger has. Those stay there, so each is asked for once. */
+const landed = new Set();
+async function look(list) {
+  await Promise.all(list.map(({ state }) => state.tx).filter((tx) => tx && !landed.has(tx)).map(async (tx) => {
+    if (await w.signer.arrived(tx)) landed.add(tx);
+  }));
+}
+
 async function refresh(note) {
   const [room, paused, list] = await Promise.all([w.rulebook.room(), w.rulebook.paused(), w.rulebook.latest()]);
+  await look(list);
   const foot = make('div', 'foot');
   const result = make('p', '', note ?? '');
   result.setAttribute('role', 'status');
@@ -75,6 +88,7 @@ async function refresh(note) {
     room,
     paused,
     list,
+    landed,
     refused,
     names: { [w.thief.publicKey()]: 'the thief', [w.customer.publicKey()]: 'a customer' },
     actions: { approve, cancel, resume },
@@ -87,8 +101,13 @@ async function rob() {
   w = await prepare();
   move('waiting', units(HAUL));
   say('You sign one payment with the stolen key.');
-  const tx = await writePayout(chain, w, { to: w.thief.publicKey(), amount: HAUL });
-  await chain.submit(tx);
+  // Pressing again after a lost answer must not rob twice.
+  w.theft ??= await writePayout(chain, w, { to: w.thief.publicKey(), amount: HAUL });
+  try {
+    await chain.submit(w.theft);
+  } catch (error) {
+    if (!await chain.arrived(toHex(w.theft.hash()))) { w.theft = undefined; throw error; }
+  }
   loot = HAUL;
   move('crossed');
   stage.classList.add('robbed');
@@ -164,8 +183,11 @@ async function finish(order) {
   try {
     return await payOut(chain, w, order);
   } catch (error) {
-    if (error.name === 'No' && /already/.test(error.code)) return { status: 'signed' };
-    throw error;
+    if (error.name !== 'No' || !/already/.test(error.code)) throw error;
+    // Signed is not paid. If it is not on the ledger, this step is not finished.
+    const { state } = await w.rulebook.payout(order.deposit);
+    if (!await w.signer.arrived(state.tx)) throw error;
+    return { status: 'signed' };
   }
 }
 
