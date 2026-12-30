@@ -2,7 +2,7 @@
   "name": "drawbridge",
   "version": "0.1.0",
   "private": true,
-  "description": "Finds every way to mint a Stellar asset, closes the unsafe ones and puts bridges behind enforced limits",
+  "description": "The second key for the wallet of a bridge. It signs a payout only when a real deposit matches",
   "author": "Sakib Imam",
   "homepage": "https://github.com/Sakibimam/drawbridge",
   "repository": {
