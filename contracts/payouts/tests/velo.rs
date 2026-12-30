@@ -79,13 +79,9 @@ fn the_limit_alone_keeps_most_of_the_money() {
             honest_held += (state == State::Held) as i32;
         }
     }
-    println!(
-        "limit {} asked {} lost {} honest {honest} held {honest_held}",
-        limit / VELO,
-        asked / VELO,
-        lost / VELO
-    );
+    // The README and the page state these numbers.
+    assert_eq!(limit / VELO, 23_000_000);
     assert_eq!(asked / VELO, 829_213_668);
-    assert!(lost <= limit);
-    assert!(lost * 30 < asked);
+    assert_eq!(lost / VELO, 22_971_000);
+    assert_eq!((honest, honest_held), (17, 0));
 }
