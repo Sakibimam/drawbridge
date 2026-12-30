@@ -14,7 +14,9 @@ Drawbridge adds a second key. It only turns when a customer really paid in, the 
 
 ## Try it
 
-Requires Node.js 22.12 or newer. No wallet, no Rust and no real money are needed.
+**In your browser: [drawbridge-zeta-three.vercel.app](https://drawbridge-zeta-three.vercel.app).** No wallet, no sign-up.
+
+Or on your computer. Requires Node.js 22.12 or newer. No wallet, no Rust and no real money are needed.
 
 ```sh
 git clone https://github.com/Sakibimam/drawbridge.git
@@ -149,7 +151,7 @@ Contract work needs Rust 1.97 with the target `wasm32v1-none`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | 102 contract tests and 52 tests of the tools and the co-signer |
+| `npm test` | 102 contract tests and 55 tests of the tools and the co-signer |
 | `npm run test:cosigner` | Robs and protects a bridge between two test networks, about two minutes |
 | `npm run test:lost`, `npm run test:permission` | A payout that got lost, and a theft with an old spending permission |
 | `npm run test:server` | The commands above, with real files and a running server |
