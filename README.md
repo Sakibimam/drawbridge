@@ -4,13 +4,13 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 ![Network](https://img.shields.io/badge/network-Stellar%20testnet-0f414b)
 
-**Steal the key. Get nothing.**
+**A second lock for crypto bridges, so one stolen key can't empty them.**
 
 A crypto bridge moves money from one blockchain to another. All that money sits in one wallet, and one stolen key can empty it.
 
 Drawbridge adds a second key. It only turns when a customer really paid in, the same amount for the same person. The money stays in the bridge's own wallet.
 
-![The thief paid in 0.001 and wants 500,000. Drawbridge refuses.](docs/demo.png)
+![The first page, in three pictures: a bridge pays 250 coins to Leo, a thief with the key takes everything, and Drawbridge refuses because nobody paid in.](docs/demo.png)
 
 ## Try it
 
@@ -27,11 +27,11 @@ npm start
 
 The app opens at `http://localhost:5173`. In about two minutes, with real transactions on two test networks:
 
-1. **Steal the money.** One stolen key takes 500,000 coins in one payment.
-2. **Add the second key.** One transaction. The money does not move.
-3. **Steal again.** The stolen key alone, a made-up customer payment and a tiny real one are all refused.
-4. **Pay in as a customer.** An honest payment on one network is paid out on the other.
-5. **Try a very large payment.** It is real, but over the daily limit. It waits until you let it go or stop it.
+1. **You are the thief.** One stolen key takes 500,000 coins in one payment.
+2. **You are the owner of the bridge.** You add the second key with one transaction. The coins do not move.
+3. **You are the thief again.** The stolen key alone, a made-up customer payment and a tiny real one are all refused.
+4. **You are a customer.** An honest payment on one network is paid out on the other.
+5. **You are the owner.** A very large payment is real, but over the daily limit. It waits until you let it go or stop it.
 
 Balances, keys, limits and answers on the page are read from the networks. The amounts of the demo are set in [`cosigner/demo.mjs`](cosigner/demo.mjs) and [`web/story.js`](web/story.js). The browser makes test keys and plays all sides.
 
@@ -140,7 +140,7 @@ contracts/drawbridge   Limits for tokens that bridges print
 contracts/foundry      Creates and vouches for those
 contracts/demo-*       Deliberately unsafe contracts for the demo
 tools/                 Setup, tests on live test networks, token checker
-web/                   The app
+web/                   The app. Its drawings are code, in web/art.js
 data/                  The payouts of the VELO bridge, from the public ledger
 deployments/           Addresses and recorded results
 ```
