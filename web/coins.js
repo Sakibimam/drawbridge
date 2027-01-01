@@ -1,4 +1,4 @@
-// The second product on the first page: who can make more of a coin? One press,
+// The second product on the first page: who can mint this token? One press,
 // one plain answer, read from Stellar's public record. All details are on token.html.
 import { Chain } from '../tools/chain.mjs';
 import { link, make, onPress } from './doors.js';

@@ -73,6 +73,61 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 .stamp { margin-top: 0.25rem; color: var(--passed); font-weight: 600; }
 .stamp.bad { color: var(--refused); }
 
+/* One line from the source to the receivers */
+.schematic { position: relative; display: grid; grid-template-columns: auto minmax(0.5rem, 1fr) auto minmax(0.5rem, 1fr) auto minmax(0.5rem, 1fr) auto; align-items: center; padding-block: 0.25rem 1.5rem; }
+.schematic .wire { border-top: 1.5px solid #94a3b8; }
+.schematic .node { display: grid; align-content: center; justify-items: center; gap: 0.15rem; min-height: 3.75rem; padding: 0.35rem 0.9rem; border: 1.5px solid #94a3b8; border-radius: 8px; background: var(--surface); text-align: center; line-height: 1.25; }
+.schematic b { font-size: 0.875rem; font-weight: 600; }
+.schematic small { color: var(--muted); font-size: 0.8125rem; }
+.schematic span { display: flex; gap: 0.5rem; }
+.schematic svg { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.schematic .shield svg { height: 1.5rem; }
+.schematic .key { width: 1.75rem; height: 0.875rem; }
+.schematic :is(.shield, .second) { transition: opacity 300ms; }
+.schematic .shield { border-color: var(--accent); }
+.schematic :is(.shield svg, .second) { stroke: var(--accent); }
+.schematic.open .shield { border-style: dashed; border-color: #94a3b8; opacity: 0.55; }
+.schematic.open .second { opacity: 0.25; }
+.schematic .pill { position: absolute; bottom: 0; left: 0; display: block; padding: 0 0.5rem; border-radius: 1rem; background: var(--accent); color: #fff; font: 600 0.8125rem/1.25rem var(--mono); }
+
+#hero { padding-block: 2rem 3rem; }
+#hero h1 { margin-top: 1.5rem; }
+#hero .schematic { margin-top: 2.25rem; }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.5rem; }
+.go span { color: var(--muted); font-size: 0.9375rem; }
+
+/* The console */
+#try { padding-block: 1.25rem; border-block: 1px solid var(--line); background: var(--surface); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 2rem; margin-bottom: 0.75rem; }
+#balances { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+#balances div { padding: 0.5rem 1rem; }
+#balances div + div { border-left: 1px solid var(--line); }
+#balances dt { color: var(--muted); font-size: 0.8125rem; }
+#balances dd { margin: 0; font: 600 0.9375rem/1.4 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#balances a { color: inherit; text-decoration-color: #94a3b8; }
+#steps { display: flex; align-items: center; gap: 0.5rem; margin-block: 0.75rem; }
+#steps ol { display: flex; flex: 1; gap: 0.25rem; list-style: none; padding: 0; }
+#steps li { flex: 1 1 auto; }
+#steps li button { width: 100%; padding-inline: 0.5rem; border-color: transparent; background: none; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+#steps li button:hover:enabled { background: #f1f5f9; }
+#steps li b { font-family: var(--mono); font-weight: 600; }
+#steps li .done b { color: var(--accent); }
+#steps li [aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+#steps [aria-disabled] { opacity: 0.55; }
+.console { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+#payout { display: grid; gap: 0.75rem; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+#wrong { color: var(--refused); font-size: 0.875rem; }
+#wrong:empty { display: none; }
+[aria-invalid] { border-color: var(--refused); }
+.press { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#submit { flex: 1 1 auto; }
+#told { min-height: 6em; }
+.extra { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; }
+#raw { margin-top: 0.75rem; }
+#raw h3 { margin: 0.75rem 0 0.35rem; font-size: 0.875rem; }
+#proof { margin-top: 0; }
+
 /* The checks of one payout */
 .pipeline { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .pipeline header { display: flex; align-items: center; gap: 0.75rem; min-height: 2.5rem; padding: 0.35rem 1rem; border-bottom: 1px solid var(--line); }
@@ -80,7 +135,7 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 .badge { padding: 0.1rem 0.5rem; border: 1px solid var(--held); border-radius: 4px; color: var(--held); font-size: 0.8125rem; font-weight: 600; }
 .clock { color: var(--muted); font-size: 0.8125rem; }
 .pipeline ol { list-style: none; padding: 0; }
-.pipeline li { display: grid; grid-template-columns: 0.625rem minmax(0, 15rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 0 0.75rem; min-height: 2.5rem; padding: 0.25rem 1rem; font-size: 0.875rem; line-height: 1.35; }
+.pipeline li { display: grid; grid-template-columns: 0.625rem minmax(0, 13.5rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 0 0.75rem; min-height: 2.25rem; padding: 0.2rem 1rem; font-size: 0.875rem; line-height: 1.35; }
 .pipeline li + li { border-top: 1px solid var(--line); }
 .pipeline .dot { width: 0.625rem; height: 0.625rem; border: 1px solid #94a3b8; border-radius: 50%; transition: transform 250ms ease-out; }
 .pipeline .found { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
@@ -168,7 +223,28 @@ main > header { padding-top: 0.5rem; }
 @media (min-width: 48rem) {
   .proofs dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
 }
+@media (max-width: 60rem) {
+  .console { grid-template-columns: minmax(0, 1fr); }
+  #steps { flex-wrap: wrap; }
+  #steps ol { flex: 1 0 100%; flex-wrap: wrap; }
+  #told { min-height: 3em; }
+}
 @media (max-width: 40rem) {
+  .schematic .node { min-height: 4rem; padding-inline: 0.3rem; }
+  .schematic :is(b, small) { font-size: 0.75rem; }
+  .schematic .key { width: 1.25rem; }
+  .schematic span { gap: 0.2rem; }
+  .schematic .source { max-width: 5.25rem; }
+  .schematic .bridge { max-width: 4.5rem; }
+  #balances { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #balances div { padding-inline: 0.75rem; border: 0; }
+  #balances div + div { border: 0; }
+  #steps { flex-wrap: wrap; }
+  #steps ol { flex: 1 0 100%; }
+  #steps li { flex: 0 0 auto; }
+  #steps li:has([aria-current]) { flex: 1 1 auto; }
+  #steps li button:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #steps > button { flex: 1; }
   .pipeline li { grid-template-columns: 0.625rem minmax(0, 1fr) auto; }
   .pipeline .found { grid-area: 2 / 2 / 3 / 4; }
   h1 { margin-top: 1rem; font-size: 2rem; }
@@ -180,121 +256,3 @@ main > header { padding-top: 0.5rem; }
   :root { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-
-/* Only until the console takes the place of the drawings. */
-:root { --fog: #fff; --paper: #f1f5f9; --river: #0f172a; --shallow: #cbd5e1; --barrier: #ffc52e; --forged: #b91c1c; --quiet: #475569; --title: var(--sans); }
-#scene svg { display: block; width: 100%; margin-top: -1rem; }
-.water { fill: var(--shallow); }
-.ripple { stroke: var(--fog); stroke-width: 2; }
-.pier { fill: #8d97b8; }
-.road { fill: var(--river); }
-.tower { fill: none; stroke: var(--river); stroke-width: 4; }
-.brace { fill: none; stroke: var(--river); stroke-width: 3; }
-.lamp { fill: var(--passed); }
-.gate path { stroke: var(--river); stroke-width: 4; }
-.gate .bar { stroke: var(--barrier); stroke-width: 5; stroke-dasharray: 7 4; transform: rotate(80deg); transform-origin: 134px 54px; transition: transform 0.5s; }
-#stage:not(.fixed) .gate { display: none; }
-#scene .leaf { transform-origin: 240px 78px; transition: transform 1.1s cubic-bezier(0.3, 0, 0.2, 1); }
-.truck { transform: translateX(-100px); }
-.truck text { font: 700 13px 'Overpass Variable', sans-serif; fill: var(--paper); text-anchor: middle; }
-.truck circle, .cab { fill: var(--river); }
-.cargo { fill: var(--passed); }
-.stolen .cargo { fill: var(--forged); }
-.truck.drive { transition: transform 1.6s cubic-bezier(0.35, 0, 0.3, 1); }
-.waiting .truck, .held .truck { transform: translateX(8px); }
-.crossed .truck { transform: translateX(264px); }
-.held .leaf, .back .leaf { transform: rotate(47deg); }
-.held .bar, .back .bar { transform: none !important; }
-.held .lamp, .back .lamp { fill: var(--forged); }
-
-.door .leaf { transform-origin: 47px 26px; }
-.door text { display: none; font: 800 17px 'Overpass Variable', sans-serif; fill: var(--river); text-anchor: middle; }
-.door .arm { fill: none; stroke: var(--river); stroke-width: 2.5; display: none; }
-.door .load { fill: var(--forged); }
-.door.capped .arm, .door.delayed .arm { display: inline; }
-.door.capped .load, .door.delayed .load { transform: translateX(-27px); fill: var(--river); }
-.door.delayed .leaf { transform: rotate(18deg); }
-.door.unknown .load { display: none; }
-.door.unknown text { display: inline; }
-.door.unknown .leaf { opacity: 0.3; }
-.door.closed .load { display: none; }
-.door.closed .leaf { transform: rotate(58deg); }
-
-/* The first page: the story in three pictures */
-/* One screen: the words in a clear sky, and the picture under them, never behind them. */
-.first { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: #dcf0f9; }
-.intro { display: flex; flex-direction: column; align-items: center; padding-block: clamp(0.8rem, 4.5svh, 4rem) 1rem; text-align: center; }
-.intro h1 { margin: 0; max-width: 21ch; font-size: clamp(2rem, min(5.4vw, 7.4svh), 4.75rem); }
-.intro .lead { margin-top: clamp(0.7rem, 2.2svh, 1.5rem); max-width: 62ch; text-wrap: balance; }
-.go { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-top: clamp(1rem, 3svh, 2rem); }
-.button { display: inline-block; width: auto; margin: 0; }
-.go .button { padding: 1.05rem 2.4rem 0.9rem; font-size: 1.375rem; }
-.view { position: relative; flex: 1; min-height: max(10.5rem, 19vw); border-bottom: 3px solid var(--river); overflow: hidden; }
-.view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-/* The bag goes into the bridge, waits for the guard, and gets through. */
-.parcel { transform: translateX(842px); animation: parcel 11s ease-in-out infinite; }
-.boom { transform-origin: 976px 238px; animation: boom 11s ease-in-out infinite; }
-.paid-in { opacity: 0; animation: paid-in 11s linear infinite; }
-@keyframes parcel {
-  0% { transform: translateX(512px); opacity: 0; }
-  4%, 8% { transform: translateX(512px); opacity: 1; }
-  28%, 34% { transform: translateX(730px); }
-  44%, 62% { transform: translateX(842px); }
-  82%, 94% { transform: translateX(1152px); opacity: 1; }
-  98%, 100% { transform: translateX(1152px); opacity: 0; }
-}
-@keyframes boom { 0%, 56% { transform: none; } 62%, 74% { transform: rotate(74deg); } 80%, 100% { transform: none; } }
-@keyframes paid-in { 0%, 51% { opacity: 0; } 53%, 76% { opacity: 1; } 79%, 100% { opacity: 0; } }
-
-#pictures { padding-block: 4rem; }
-#pictures h2 { text-align: center; }
-.strip { display: grid; gap: 1rem; margin-top: 2rem; }
-.strip figure { display: flex; flex-direction: column; margin: 0; border: 3px solid var(--river); background: #fff; }
-.strip figcaption { flex: 1; padding: 0.8rem 1rem 0.7rem; border-bottom: 3px solid var(--river); line-height: 1.38; }
-.strip strong { display: block; margin-bottom: 0.25rem; font: 800 1.2rem/1.3 var(--title); }
-.strip svg { display: block; width: 100%; }
-
-/* The demo: one picture, one sentence, one button */
-#try { margin-top: 5rem; padding-block: clamp(1.2rem, 5svh, 3rem) 3.2rem; background: var(--paper); text-align: center; }
-#try > .lead { margin: 0.5rem auto 0; }
-#recording { padding: 0.5rem 1rem 0.4rem; border-top: 3px solid var(--river); background: var(--barrier); font-weight: 700; line-height: 1.35; }
-#story { margin: 1.4rem auto 0; max-width: 76rem; border: 3px solid var(--river); background: #fff; }
-/* token.html has a #scene too, with another picture. */
-#story #scene { overflow: hidden; }
-#story #scene svg { display: block; width: 100%; height: clamp(12rem, 100svh - 27rem, 34rem); margin: 0; overflow: visible; }
-#panel { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.2rem 1.2rem 1.4rem; border-top: 3px solid var(--river); }
-#told { display: grid; align-content: center; min-height: 2.6em; max-width: 46ch; font-size: clamp(1.1875rem, 2.2vw, 1.5rem); font-weight: 700; line-height: 1.3; text-wrap: balance; }
-#told:has(a) { display: block; }
-#buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
-#buttons button { width: auto; min-width: 16rem; margin: 0; }
-.busy #buttons button { opacity: 0.55; }
-#again { margin-top: 1rem; }
-
-/* What moves in it. The places are set by stage.js. */
-.walks .bob { animation: bob 0.32s ease-in-out infinite alternate; }
-@keyframes bob { to { transform: translateY(-5px); } }
-.purse, .wide-open, .shut-two, .rail, .mark, .drops, .look, .ring, #scene .caught { visibility: hidden; }
-.has-bag .purse, .opened .wide-open, .guarded .shut-two, .guarded .rail, .refused .no, .paid-out .yes, .filling .drops, .looking .look, .looking .ring, .scared .caught { visibility: visible !important; }
-.opened .shut-one, .guarded .shut-one, .scared .sly { visibility: hidden; }
-.picking .shut-one, .locking .shut-one { transform-origin: 270px 339px; animation: shake 0.22s linear infinite alternate; }
-@keyframes shake { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
-.drops path { animation: drop 1s ease-in infinite; }
-@keyframes drop { from { transform: translateY(-50px); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(70px); opacity: 0; } }
-.looking .look { animation: march 0.5s linear infinite; }
-@keyframes march { to { stroke-dashoffset: -16; } }
-.looking .ring { animation: ring 0.6s ease-in-out infinite alternate; }
-@keyframes ring { from { opacity: 0.25; } }
-.boom2 { transform-origin: 500px 288px; transition: transform 0.7s; }
-.paid-out .boom2 { transform: rotate(76deg); }
-.mark { transform-origin: 493px 200px; }
-.refused .no, .paid-out .yes { animation: stamp 0.35s ease-out; }
-@keyframes stamp { from { transform: scale(2.2); opacity: 0; } }
-.tag { font-size: 19px; font-weight: 800; text-anchor: middle; fill: var(--river); }
-.guard .tag { fill: #fff; }
-.bubble { font-size: 21px; font-weight: 700; }
-.bubble path { fill: #fff; stroke: var(--river); stroke-width: 3.2; stroke-linejoin: round; }
-.bubble text { fill: var(--river); text-anchor: middle; }
-
-#coins .picture { border: 3px solid var(--river); }
-#coins .picture svg { display: block; width: 100%; }

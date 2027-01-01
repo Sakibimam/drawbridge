@@ -1,29 +1,48 @@
-// The recorded run is shown as real, so it has to be whole.
+// The recorded run is shown as real, so it has to be whole. And the page must
+// never show more than what a check really said.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BY } from '../cosigner/story.mjs';
+import {
+  BY, readAmount, readable, rowOf,
+} from '../cosigner/story.mjs';
 
 const text = readFileSync(new URL('../deployments/story.json', import.meta.url), 'utf8');
-const { ranAt, steps, stopped } = JSON.parse(text);
-const all = [...Object.entries(steps), ...Object.entries(stopped)];
+const { ranAt, steps } = JSON.parse(text);
 
-test('every recorded step says what happened, who decided it and where to look', () => {
+test('every recorded step has rows, balances and a link for each proof', () => {
   assert.ok(!Number.isNaN(Date.parse(ranAt)));
-  for (const [name, { said, proofs }] of all.filter(([one]) => one !== 'open')) {
-    assert.ok(said && proofs.length, name);
+  for (const [name, { title, said, rows, balances, seconds, proofs }] of Object.entries(steps)) {
+    assert.ok(said && balances.ledger && seconds > 0, name);
+    for (const { row, state } of rows) assert.ok(row && ['passed', 'failed', 'held', 'skipped'].includes(state), `${name}: ${row} ${state}`);
+    for (const [, href] of rows.flatMap((one) => one.links)) assert.match(href, /^https:\/\/(stellar\.expert|sepolia\.basescan\.org)\/.+[0-9a-zA-Z]{40}$/, name);
+    if (title !== 'setup') assert.ok(proofs.length, name);
     for (const proof of proofs) {
       assert.ok(proof.step && proof.reason && Object.values(BY).includes(proof.decidedBy), name);
       assert.ok(proof.tx || proof.account, name);
-      for (const hash of [proof.tx, proof.note]) if (hash !== undefined) assert.match(hash, /^[0-9a-f]{64}$/, name);
     }
   }
 });
 
 test('the recorded thief got nothing after the second key', () => {
-  assert.equal(steps.lie.left, steps.protect.left ?? steps.steal.left);
-  for (const name of ['tinyTheft', 'keyOnly']) assert.equal(steps[name].left, steps.pay.left);
-  assert.equal(stopped.cancel.left, steps.approve.left);
+  const had = steps.protect.balances.thief.amount;
+  for (const name of ['fake', 'tiny', 'honest', 'approve']) assert.equal(steps[name].balances.thief.amount, had, name);
+  for (const name of ['fake', 'tiny', 'base again', 'base other']) assert.equal(steps[name].rows.find((one) => one.row === 'decision').state, 'failed', name);
+  assert.equal(steps.cancel.balances.wallet.amount, steps.honest.balances.wallet.amount);
+});
+
+test('an amount is only read if there is one meaning', () => {
+  assert.equal(readAmount('500,000'), 5_000_000_000_000n);
+  assert.equal(readAmount(' 0.001 '), 10_000n);
+  for (const bad of ['', '0', '-5', '1,5', '1e3', '0.00000001', 'all', '5.']) assert.equal(readAmount(bad), undefined, bad);
+  assert.equal(readable(99_899_899_900n), '9,989.98');
+});
+
+test('a server with a problem is never shown as a refusal', () => {
+  const story = { order: {}, network: 'futurenet', code: 'COIN' };
+  assert.equal(rowOf({ check: 'deposit-found', state: 'failed', detail: { reason: 'busy' } }, story).state, 'error');
+  assert.equal(rowOf({ check: 'deposit-found', state: 'failed', detail: { code: 'no-such-deposit', reason: 'None.', server: 'https://far.example' } }, story).detail, 'far.example: None');
+  assert.equal(rowOf({ check: 'rulebook', state: 'failed', detail: { state: 'Held', reason: 'Too much', hash: 'aa' } }, story).state, 'held');
 });
 
 test('the recorded run holds no secret key', () => {

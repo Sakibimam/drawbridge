@@ -21,6 +21,12 @@ export const setupRows = [
   ['issued', 'Issue coins to the bridge wallet'],
   ['far', 'Create accounts on Stellar Futurenet'],
 ];
+export const baseSetupRows = [
+  ['accounts', 'Create test accounts'],
+  ['contract', 'Create the public rulebook'],
+  ['keys', 'Add the second and the spare key'],
+  ['proved', 'Read the wallet again'],
+];
 export const protectRows = [
   ['contract', 'Create the public rulebook'],
   ['keys', 'Add the second and the spare key'],
@@ -28,6 +34,7 @@ export const protectRows = [
 ];
 export const ownerRows = [
   ['owner', "Write the owner's decision to the rulebook"],
+  ['balance', 'Balance after'],
 ];
 
 const WORDS = {
@@ -49,7 +56,7 @@ export function pipeline(place) {
   let started;
   let timer;
 
-  const time = () => { clock.textContent = `${((performance.now() - started) / 1000).toFixed(1)} s`; };
+  const time = (seconds = (performance.now() - started) / 1000) => { clock.textContent = `${seconds.toFixed(1)} s`; };
   function stop() {
     if (!timer) return;
     clearInterval(timer);
@@ -90,7 +97,7 @@ export function pipeline(place) {
     stop();
     started = performance.now();
     time();
-    timer = setInterval(time, 100);
+    timer = setInterval(() => time(), 100);
   }
 
   /** "Recorded on …", or nothing for a live run. */
@@ -99,5 +106,7 @@ export function pipeline(place) {
     badge.hidden = !text;
   }
 
-  return { show, set, start, stop, mark };
+  return {
+    show, set, start, stop, mark, time,
+  };
 }

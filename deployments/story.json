@@ -1,213 +1,1644 @@
 {
-  "ranAt": "2027-01-01T05:10:07.527Z",
-  "steps": {
-    "open": {
-      "left": "1,000,000"
-    },
-    "steal": {
-      "said": "500,000 coins are gone. Nobody checked if anyone had paid in.",
-      "left": "500,000",
-      "proofs": [
-        {
-          "step": "The thief takes 500,000 with one key",
-          "decidedBy": "Stellar network",
-          "reason": "Allowed. This wallet asks for one key, and the thief has it.",
-          "network": "testnet",
-          "tx": "0a82bbe37895746564398754b878b0019b3e8bacf5c64d907e12afa5d43ba8ce"
-        }
+ "ranAt": "2027-01-01T06:33:38.695Z",
+ "steps": {
+  "open": {
+   "title": "setup",
+   "said": "Your test bridge is ready: a wallet with 1,000,000 pretend coins, and one key.",
+   "seconds": 16.736,
+   "rows": [
+    {
+     "row": "accounts",
+     "state": "passed",
+     "detail": "",
+     "links": [
+      [
+       "bridge wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ],
+      [
+       "thief",
+       "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+      ],
+      [
+       "Leo",
+       "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
       ]
+     ]
     },
-    "protect": {
-      "said": "Now one key is not enough. The second key belongs to Drawbridge.",
-      "rulebook": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW",
-      "proofs": [
-        {
-          "step": "The wallet gets its second key",
-          "decidedBy": "Stellar network",
-          "reason": "From now on this wallet needs two of its three keys.",
-          "network": "testnet",
-          "tx": "927d7192d1e83ca296cfc585d5d4cd2c1a422bc020d79f42811740d6640fff4b",
-          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6"
-        }
+    {
+     "row": "far",
+     "state": "passed",
+     "detail": "",
+     "links": [
+      [
+       "vault",
+       "https://stellar.expert/explorer/futurenet/account/GAHME4Z24UMXRUDK6O3C6IXJMHZAP7EJH5KJIJCCKREU27B4QEKJ5YVH"
+      ],
+      [
+       "Ana",
+       "https://stellar.expert/explorer/futurenet/account/GAI7BBK6DT7TSKWMQPE7EDRJYPV5WXHQGTNYWDDQIPRD5LIPA5EWXCQV"
       ]
+     ]
     },
-    "lie": {
-      "said": "Refused. The thief gets nothing.",
-      "left": "500,000",
-      "proofs": [
-        {
-          "step": "The thief claims that a customer paid in",
-          "decidedBy": "Drawbridge co-signer",
-          "reason": "Refused. There is no deposit behind this payout.",
-          "network": "testnet",
-          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
-          "balance": "500,000",
-          "note": "908b83c0ebec0215a645fb579d71c820cad785d1a4444e25ce5a1e77c30e0a7f"
-        }
+    {
+     "row": "trustlines",
+     "state": "passed",
+     "detail": "",
+     "links": [
+      [
+       "bridge wallet",
+       "https://stellar.expert/explorer/testnet/tx/82c0c320c6abbfa7acd7c796eb19fd3a4469f17b3e7530612a2b58f6b0d1c424"
+      ],
+      [
+       "Leo",
+       "https://stellar.expert/explorer/testnet/tx/2ee1ff60f82823c908314fece3376c661c249ef0824d76735ed2296266213f74"
+      ],
+      [
+       "thief",
+       "https://stellar.expert/explorer/testnet/tx/12033d8dd53f06f21e623600e545f9b4d1a65b98fa74a37ae3c0e1c84e99e229"
       ]
+     ]
     },
-    "deposit honest": {
-      "said": "Her 250 coins came in.",
-      "proofs": [
-        {
-          "step": "Ana pays in 250",
-          "decidedBy": "Stellar network",
-          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
-          "network": "futurenet",
-          "tx": "aecea7104099b23e8b5110d55b3028e0483993d21b9764fba8cc5147fb76488b"
-        }
+    {
+     "row": "issued",
+     "state": "passed",
+     "detail": "1,000,000 COIN",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/50dd4041ae5817275d72094fecc5c5314a7e5fe214a67c73fe15785ed8544367"
       ]
-    },
-    "pay": {
-      "said": "Ana paid in 250, so Leo gets 250. That is all Drawbridge does: nothing paid in, nothing goes out.",
-      "left": "499,750",
-      "proofs": [
-        {
-          "step": "Leo gets 250",
-          "decidedBy": "Drawbridge co-signer",
-          "reason": "Signed. The payment that came in has the same receiver and the same amount.",
-          "network": "testnet",
-          "tx": "ca3f43d3e1a2adedd5b587b892df5666f8c217e0bc12868cbd0215099229c364"
-        }
-      ]
-    },
-    "tinyDeposit": {
-      "said": "The 0.001 really came in.",
-      "proofs": [
-        {
-          "step": "The thief pays in 0.001",
-          "decidedBy": "Stellar network",
-          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
-          "network": "futurenet",
-          "tx": "5995db9bab78745cf7680b36c4500a028b7cf76807daca8d592ae1071253618e"
-        }
-      ]
-    },
-    "tinyTheft": {
-      "said": "Refused. What goes out has to be the same as what came in.",
-      "left": "499,750",
-      "proofs": [
-        {
-          "step": "The thief paid in 0.001 and wants everything",
-          "decidedBy": "Drawbridge co-signer",
-          "reason": "Refused. The deposit was for another amount.",
-          "network": "testnet",
-          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
-          "balance": "499,750",
-          "note": "4109b6b44a43f352a3bafe95f224a0088c2587640e37d43bce6b5b1068f5cac2"
-        }
-      ]
-    },
-    "keyOnly": {
-      "said": "Refused. Stellar itself says no, because the second key is missing.",
-      "left": "499,750",
-      "proofs": [
-        {
-          "step": "The thief uses only the key",
-          "decidedBy": "Stellar network",
-          "reason": "Refused. One signature is not enough for this wallet.",
-          "network": "testnet",
-          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
-          "balance": "499,750"
-        }
-      ]
-    },
-    "deposit large": {
-      "said": "Her 5,000 coins came in.",
-      "proofs": [
-        {
-          "step": "Ana pays in 5,000",
-          "decidedBy": "Stellar network",
-          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
-          "network": "futurenet",
-          "tx": "e6cc926714f2fc467d7c8f79c307d6db2072f33d9717dbf762ee1e84dd880200"
-        }
-      ]
-    },
-    "ask": {
-      "said": "This bridge lets 1,000 coins out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
-      "proofs": [
-        {
-          "step": "5,000 for Leo has to wait",
-          "decidedBy": "rulebook contract",
-          "reason": "Held. It is more than the 1,000 that may leave in a day.",
-          "network": "testnet",
-          "account": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW"
-        }
-      ]
-    },
-    "approve": {
-      "said": "You said yes, so Leo has his coins.",
-      "left": "494,750",
-      "proofs": [
-        {
-          "step": "You say yes",
-          "decidedBy": "rulebook contract",
-          "reason": "Approved by the owner. The contract wrote it down.",
-          "network": "testnet",
-          "tx": "30421b8bc290fe27aa049602565e9b5f0f985f4380a4c85cee88e42a297c98c2"
-        },
-        {
-          "step": "Leo gets 5,000",
-          "decidedBy": "Drawbridge co-signer",
-          "reason": "Signed. The payment that came in has the same receiver and the same amount, and the owner said yes.",
-          "network": "testnet",
-          "tx": "cfbf07173c35f4e3281c710cdc0c48450651716874abdc84e12a78452f461df9"
-        }
-      ]
+     ]
     }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "1,000,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "1 of 1",
+    "guarded": false,
+    "ledger": "6,552,316"
+   },
+   "proofs": []
   },
-  "stopped": {
-    "deposit large": {
-      "said": "Her 5,000 coins came in.",
-      "proofs": [
-        {
-          "step": "Ana pays in 5,000, the second time",
-          "decidedBy": "Stellar network",
-          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
-          "network": "futurenet",
-          "tx": "5ccbb90d275ddbf6350176a306039939e96bbb91244801dfc458277c69e4dc3a"
-        }
-      ]
+  "steal": {
+   "title": "payout",
+   "said": "500,000 coins are gone. Nobody checked if anyone had paid in.",
+   "seconds": 4.744,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "500,000 COIN to the thief, GAJR…VFLW",
+     "links": []
     },
-    "ask": {
-      "said": "This bridge lets 1,000 coins out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
-      "proofs": [
-        {
-          "step": "5,000 for Leo has to wait, the second time",
-          "decidedBy": "rulebook contract",
-          "reason": "Held. It is more than the 1,000 that may leave in a day.",
-          "network": "testnet",
-          "account": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW"
-        }
-      ]
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 1 key: GCMO…JMSM",
+     "links": []
     },
-    "cancel": {
-      "said": "This payment never goes out. All others wait too, until you open the bridge again.",
-      "left": "494,750",
-      "proofs": [
-        {
-          "step": "You say no",
-          "decidedBy": "rulebook contract",
-          "reason": "Cancelled, and all payouts are paused.",
-          "network": "testnet",
-          "tx": "f75113fcf841c6303cb00534bbb9b9f4a4d39a704fc0b4e445a67f8fa45fbb51",
-          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
-          "balance": "494,750"
-        }
-      ]
+    {
+     "row": "sent",
+     "state": "skipped",
+     "detail": "This bridge has no Drawbridge yet",
+     "links": []
     },
-    "resume": {
-      "said": "The bridge is open again. The payment that you stopped stays stopped.",
-      "proofs": [
-        {
-          "step": "You open the bridge again",
-          "decidedBy": "rulebook contract",
-          "reason": "The owner ended the pause.",
-          "network": "testnet",
-          "tx": "cebfd9b1759fdf031109f776cce3ed5f6e5fa06be830b1c59ce79cf5ab7a023f"
-        }
+    {
+     "row": "deposit",
+     "state": "skipped",
+     "detail": "Nobody checks",
+     "links": []
+    },
+    {
+     "row": "receiver",
+     "state": "skipped",
+     "detail": "Nobody checks",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "skipped",
+     "detail": "Nobody checks",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "skipped",
+     "detail": "Nobody checks",
+     "links": []
+    },
+    {
+     "row": "decision",
+     "state": "skipped",
+     "detail": "Nobody checks",
+     "links": []
+    },
+    {
+     "row": "stellar",
+     "state": "passed",
+     "detail": "Ledger 6,552,317",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/d4e9bb38c4a190c8ef81307b686d2dc39186a65527cfdda5cbc84de8621f826c"
       ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "500,000 COIN",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
     }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "1 of 1",
+    "guarded": false,
+    "ledger": "6,552,317"
+   },
+   "moved": {
+    "to": "thief",
+    "amount": "500,000"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAAAgAAAAEAAAAAAAAAAAAAAABrN0kzAAAAAAAAAAEAAAAAAAAAAQAAAAATFqjeIoxI+Y21vssV4b+HLej/82yPJTQawBoltSrp+gAAAAFDT0lOAAAAAAesItPwB7Nvo9fqMrt9EM788M33g0fVxdQCWVXuQBrjAAAEjCc5UAAAAAAAAAAAAUFfICQAAABAP053wrhh9BIyUno4L8m4dTr9z4cT9psbCO8SBJKM6j+KeKLH7Lagx+FEj6/RndopplnrRj9Bg91lhmt6eUvNAg==",
+    "network": {
+     "status": "SUCCESS",
+     "ledger": 6552317,
+     "hash": "d4e9bb38c4a190c8ef81307b686d2dc39186a65527cfdda5cbc84de8621f826c"
+    }
+   },
+   "proofs": [
+    {
+     "step": "The thief takes 500,000 with one key",
+     "decidedBy": "Stellar network",
+     "reason": "Allowed. This wallet asks for one key, and whoever has it can pay.",
+     "network": "testnet",
+     "tx": "d4e9bb38c4a190c8ef81307b686d2dc39186a65527cfdda5cbc84de8621f826c"
+    }
+   ]
+  },
+  "protect": {
+   "title": "protect",
+   "said": "One key is not enough now. The second key belongs to Drawbridge, and it signs only if the money really came in.",
+   "seconds": 7.291,
+   "rows": [
+    {
+     "row": "contract",
+     "state": "passed",
+     "detail": "CAZX…YERN",
+     "links": [
+      [
+       "contract",
+       "https://stellar.expert/explorer/testnet/contract/CAZXPDHX47MRCLYOEPMURF5UMVCRJEHMCCDKYYAKJB6JWWZ7KQRTYERN"
+      ]
+     ]
+    },
+    {
+     "row": "keys",
+     "state": "passed",
+     "detail": "3 keys, 2 are needed",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/82290497314651bd3a15686ca5922e4e13a4dfecc0f9fd79825c17f885a89a38"
+      ]
+     ]
+    },
+    {
+     "row": "proved",
+     "state": "passed",
+     "detail": "Needs 2 keys for every payment",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,318"
+   },
+   "proofs": [
+    {
+     "step": "The wallet gets its second key",
+     "decidedBy": "Stellar network",
+     "reason": "From now on this wallet needs two of its three keys.",
+     "network": "testnet",
+     "tx": "82290497314651bd3a15686ca5922e4e13a4dfecc0f9fd79825c17f885a89a38",
+     "account": "GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    }
+   ]
+  },
+  "fake": {
+   "title": "payout",
+   "said": "Refused. There is no deposit behind this payout. The thief gets nothing.",
+   "seconds": 6.954,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "500,000 COIN to the thief, GAJR…VFLW",
+     "links": []
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "500,000 COIN to GAJR…VFLW",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "failed",
+     "detail": "horizon-futurenet.stellar.org: There is no deposit behind this payout",
+     "links": []
+    },
+    {
+     "row": "receiver",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "decision",
+     "state": "failed",
+     "detail": "no-such-deposit",
+     "links": [
+      [
+       "note on Stellar",
+       "https://stellar.expert/explorer/testnet/tx/3291ed4f341c7882ad47b40bfe77673d5f45a825946b7bcf7f57967d943513b2"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "500,000 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,319"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABAAAAAEAAAAAAAAAAAAAAABrN0k/AAAAA/LRV+iI47r0ALO4DCVeaLiEVwXa7ATzxlbBcj8MfUNfAAAAAQAAAAAAAAABAAAAABMWqN4ijEj5jbW+yxXhv4ct6P/zbI8lNBrAGiW1Kun6AAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAASMJzlQAAAAAAAAAAABQV8gJAAAAECewm1YRESU8zpXNFKR47xEtf0CELxErfo9BGaYl/9FrRbojPmBcUojMSYTfOXwixglQuiPKajY0m1Bs7vscc4D",
+    "cosigner": {
+     "status": "refused",
+     "code": "no-such-deposit",
+     "reason": "There is no deposit behind this payout"
+    }
+   },
+   "proofs": [
+    {
+     "step": "The thief asks for 500,000 for a deposit that does not exist",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Refused. There is no deposit behind this payout.",
+     "network": "testnet",
+     "account": "GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM",
+     "balance": "500,000",
+     "unit": "COIN",
+     "note": "3291ed4f341c7882ad47b40bfe77673d5f45a825946b7bcf7f57967d943513b2"
+    }
+   ]
+  },
+  "tiny": {
+   "title": "payout",
+   "said": "Refused. The deposit was for another amount. The thief gets nothing.",
+   "seconds": 9.012,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "500,000 COIN to the thief, GAJR…VFLW",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/c57d9896d58db0d955e0924412e779afe58f1659a9b44dc6dbd69851657c6971"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "500,000 COIN to GAJR…VFLW",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "horizon-futurenet.stellar.org: 0.001 for GAJR…VFLW",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/c57d9896d58db0d955e0924412e779afe58f1659a9b44dc6dbd69851657c6971"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GAJR…VFLW",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "failed",
+     "detail": "0.001 in, 500,000 asked for",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "decision",
+     "state": "failed",
+     "detail": "wrong-amount",
+     "links": [
+      [
+       "note on Stellar",
+       "https://stellar.expert/explorer/testnet/tx/6e2749509d02ba309750c1f577c6b00eadfbe4a581ab617f3e6471f9b0844650"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "500,000 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "0 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,321"
+   },
+   "moved": {
+    "to": "bridge",
+    "amount": "0.001"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABAAAAAEAAAAAAAAAAAAAAABrN0lKAAAAA8V9mJbVjbDZVeCSRBLnea/ljxZZqbRNxtvWmFFlfGlxAAAAAQAAAAAAAAABAAAAABMWqN4ijEj5jbW+yxXhv4ct6P/zbI8lNBrAGiW1Kun6AAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAASMJzlQAAAAAAAAAAABQV8gJAAAAEC+rHwwjg6zSSbf6o37FzYQ/KKAqb1p9YN7k+QqCSDBs3u9ebQ6PM8lmntQGLC+TLmqWN32DmaGyR0HIo5+GeED",
+    "cosigner": {
+     "status": "refused",
+     "code": "wrong-amount",
+     "reason": "The deposit was for another amount"
+    }
+   },
+   "proofs": [
+    {
+     "step": "The thief pays in 0.001",
+     "decidedBy": "Stellar network",
+     "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+     "network": "futurenet",
+     "tx": "c57d9896d58db0d955e0924412e779afe58f1659a9b44dc6dbd69851657c6971"
+    },
+    {
+     "step": "The thief asks for 500,000 for a deposit of 0.001",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Refused. The deposit was for another amount.",
+     "network": "testnet",
+     "account": "GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM",
+     "balance": "500,000",
+     "unit": "COIN",
+     "note": "6e2749509d02ba309750c1f577c6b00eadfbe4a581ab617f3e6471f9b0844650"
+    }
+   ]
+  },
+  "honest": {
+   "title": "payout",
+   "said": "Ana paid in 250, so Leo gets 250. Nothing paid in, nothing goes out.",
+   "seconds": 18.158,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "250 COIN to Leo, GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/7796f8a3de5a2952c9732eaf485517b642f929f2bf9434bd5517db03ce2383c1"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "250 COIN to GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "horizon-futurenet.stellar.org: 250 for GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/7796f8a3de5a2952c9732eaf485517b642f929f2bf9434bd5517db03ce2383c1"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "250 in, 250 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "passed",
+     "detail": "Cleared",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/fffb44fdec9221aad583861a0fa7ec1322801ac7011f30138a8d37bdffc0c09a"
+      ]
+     ]
+    },
+    {
+     "row": "decision",
+     "state": "passed",
+     "detail": "Signed with the second key",
+     "links": []
+    },
+    {
+     "row": "stellar",
+     "state": "passed",
+     "detail": "Ledger 6,552,325",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/4e438656ef2e770aae395365ff70eeb36d6b0938e15b6863bafe926db40bdd99"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "499,750 COIN",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "499,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,325"
+   },
+   "moved": {
+    "to": "leo",
+    "amount": "250"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABAAAAAEAAAAAAAAAAAAAAABrN0lWAAAAA3eW+KPeWilSyXMur0hVF7ZC+Snyv5Q0vVUX2wPOI4PBAAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAAAlQL5AAAAAAAAAAABQV8gJAAAAEBpyi6BKBiN/akSQRJXyad/fWuvpC2khedmuA/5iGLVAQmk38ZNLyOVU9WKbxxCMrK8YIsl6eS0/KzI9ZW/Hu8B",
+    "cosigner": {
+     "status": "signed",
+     "deposit": "7796f8a3de5a2952c9732eaf485517b642f929f2bf9434bd5517db03ce2383c1",
+     "envelope": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABAAAAAEAAAAAAAAAAAAAAABrN0lWAAAAA3eW+KPeWilSyXMur0hVF7ZC+Snyv5Q0vVUX2wPOI4PBAAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAAAlQL5AAAAAAAAAAACQV8gJAAAAEBpyi6BKBiN/akSQRJXyad/fWuvpC2khedmuA/5iGLVAQmk38ZNLyOVU9WKbxxCMrK8YIsl6eS0/KzI9ZW/Hu8BlOBYRQAAAED1/9M/Odl5m1Ak+8g6X5azerw6ARliGENdwcVQ4bP5BDrb+jCtk3FNtaQXmAZkJ9dFDac/+d2N+3p560EDc9MN",
+     "hash": "4e438656ef2e770aae395365ff70eeb36d6b0938e15b6863bafe926db40bdd99"
+    },
+    "network": {
+     "status": "SUCCESS",
+     "ledger": 6552325,
+     "hash": "4e438656ef2e770aae395365ff70eeb36d6b0938e15b6863bafe926db40bdd99"
+    }
+   },
+   "proofs": [
+    {
+     "step": "Ana pays in 250",
+     "decidedBy": "Stellar network",
+     "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+     "network": "futurenet",
+     "tx": "7796f8a3de5a2952c9732eaf485517b642f929f2bf9434bd5517db03ce2383c1"
+    },
+    {
+     "step": "Leo gets 250",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Signed. The payment that came in has the same receiver and the same amount.",
+     "network": "testnet",
+     "tx": "4e438656ef2e770aae395365ff70eeb36d6b0938e15b6863bafe926db40bdd99"
+    }
+   ]
+  },
+  "large": {
+   "title": "payout",
+   "said": "This bridge lets 1,000 out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
+   "held": true,
+   "seconds": 15.874,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "5,000 COIN to Leo, GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/032abb5a932d1be0533445cc8aca2b207d9f06617636dc666169275819bac1f9"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "5,000 COIN to GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "horizon-futurenet.stellar.org: 5,000 for GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/032abb5a932d1be0533445cc8aca2b207d9f06617636dc666169275819bac1f9"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "5,000 in, 5,000 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "held",
+     "detail": "Held: More than the limit, so it waits for the owner",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/64cda12a4261f6c41881944dbe16396b0d687ef496730ff6672ea55529f4969c"
+      ]
+     ]
+    },
+    {
+     "row": "decision",
+     "state": "skipped",
+     "detail": "Not yet",
+     "links": []
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "499,750 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "499,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,328"
+   },
+   "moved": {
+    "to": "bridge",
+    "amount": "5,000"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABQAAAAEAAAAAAAAAAAAAAABrN0loAAAAAwMqu1qTLRvgUzRFzIrKKyB9nwZhdjbcZmFpJ1gZusH5AAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAALpDt0AAAAAAAAAAABQV8gJAAAAEBLOIDNZCsJsuwHO5xv1mF2hQwmKJr3x7UJstWpBACaGdmVkThHN1yrw3BaE7V0D6h2AOUSe99hk40wmE2R/LsP",
+    "cosigner": {
+     "status": "held",
+     "deposit": "032abb5a932d1be0533445cc8aca2b207d9f06617636dc666169275819bac1f9"
+    }
+   },
+   "proofs": [
+    {
+     "step": "Ana pays in 5,000",
+     "decidedBy": "Stellar network",
+     "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+     "network": "futurenet",
+     "tx": "032abb5a932d1be0533445cc8aca2b207d9f06617636dc666169275819bac1f9"
+    },
+    {
+     "step": "5,000 for Leo has to wait",
+     "decidedBy": "rulebook contract",
+     "reason": "Held. It is more than the 1,000 that may leave in a day.",
+     "network": "testnet",
+     "account": "CAZXPDHX47MRCLYOEPMURF5UMVCRJEHMCCDKYYAKJB6JWWZ7KQRTYERN"
+    }
+   ]
+  },
+  "cancel": {
+   "title": "owner",
+   "said": "This payment never goes out. All others wait too, until the owner opens the bridge again.",
+   "seconds": 9.788,
+   "rows": [
+    {
+     "row": "owner",
+     "state": "passed",
+     "detail": "Cancelled, and all payouts are paused",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/2d515b169b5ce912622bc1942478304f11c70c1fa3b5c318289ec5c040fb2286"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "499,750 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "499,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,330"
+   },
+   "proofs": [
+    {
+     "step": "The owner says no",
+     "decidedBy": "rulebook contract",
+     "reason": "Cancelled, and all payouts are paused.",
+     "network": "testnet",
+     "tx": "2d515b169b5ce912622bc1942478304f11c70c1fa3b5c318289ec5c040fb2286",
+     "account": "GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM",
+     "balance": "499,750",
+     "unit": "COIN"
+    }
+   ]
+  },
+  "resume": {
+   "title": "owner",
+   "said": "The bridge is open again. The payment that you stopped stays stopped.",
+   "seconds": 10.414,
+   "rows": [
+    {
+     "row": "owner",
+     "state": "passed",
+     "detail": "Open again",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/d50cabbe6c3ba2beee4f39a000a303a3cfcc3a1d4aee92dd7451d59b1967ca26"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "499,750 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "499,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,332"
+   },
+   "proofs": [
+    {
+     "step": "The owner opens the bridge again",
+     "decidedBy": "rulebook contract",
+     "reason": "The owner ended the pause.",
+     "network": "testnet",
+     "tx": "d50cabbe6c3ba2beee4f39a000a303a3cfcc3a1d4aee92dd7451d59b1967ca26"
+    }
+   ]
+  },
+  "large again": {
+   "title": "payout",
+   "said": "This bridge lets 1,000 out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
+   "held": true,
+   "seconds": 19.09,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "5,000 COIN to Leo, GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "5,000 COIN to GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "horizon-futurenet.stellar.org: 5,000 for GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "5,000 in, 5,000 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "held",
+     "detail": "Held: More than the limit, so it waits for the owner",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/04bac9e6b21c5136ad729b13ae230e3a8557e561f5e3937159147d15c6abc63c"
+      ]
+     ]
+    },
+    {
+     "row": "decision",
+     "state": "skipped",
+     "detail": "Not yet",
+     "links": []
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "499,750 COIN, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "499,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,336"
+   },
+   "moved": {
+    "to": "bridge",
+    "amount": "5,000"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABQAAAAEAAAAAAAAAAAAAAABrN0mRAAAAAwdeFzdu2k6++N8YEYkW1oS/dxOTe4q0SGE1aysxnpaEAAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAALpDt0AAAAAAAAAAABQV8gJAAAAED7mpn84moQ7iBAAZ3ODmJlc2U4OvDIry+qckIPb21cr9mqlhodVNQCzlbCqUK/evwb4ALsYOknx09LighKVSwI",
+    "cosigner": {
+     "status": "held",
+     "deposit": "075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+    }
+   },
+   "proofs": [
+    {
+     "step": "Ana pays in 5,000",
+     "decidedBy": "Stellar network",
+     "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+     "network": "futurenet",
+     "tx": "075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+    },
+    {
+     "step": "5,000 for Leo has to wait",
+     "decidedBy": "rulebook contract",
+     "reason": "Held. It is more than the 1,000 that may leave in a day.",
+     "network": "testnet",
+     "account": "CAZXPDHX47MRCLYOEPMURF5UMVCRJEHMCCDKYYAKJB6JWWZ7KQRTYERN"
+    }
+   ]
+  },
+  "approve": {
+   "title": "approve",
+   "said": "You said yes, so Leo gets 5,000. In this recording it was a second deposit of the same size, because we stopped the first one.",
+   "seconds": 22.123,
+   "rows": [
+    {
+     "row": "owner",
+     "state": "passed",
+     "detail": "Approved",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/6a128102a544565cae15adb1bccc6bf34c1e3afee6f57d0c5f965ad5f4dc21f0"
+      ]
+     ]
+    },
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "5,000 COIN to Leo, GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GCMO…JMSM",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "5,000 COIN to GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "horizon-futurenet.stellar.org: 5,000 for GDTF…OY2X",
+     "links": [
+      [
+       "deposit",
+       "https://stellar.expert/explorer/futurenet/tx/075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDTF…OY2X",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "5,000 in, 5,000 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "passed",
+     "detail": "Cleared",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/4af5811b6ba59deb9f175ab748d685cdb3972ca5d1536c62b982703e37f9c433"
+      ]
+     ]
+    },
+    {
+     "row": "decision",
+     "state": "passed",
+     "detail": "Signed with the second key",
+     "links": []
+    },
+    {
+     "row": "stellar",
+     "state": "passed",
+     "detail": "Ledger 6,552,340",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/38b2e1e0b70a1dcfacbb70d0299024bbad17f4cbdca082ba85e48455758060a6"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "494,750 COIN",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "494,750 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GCMOGV3SVFINGTBGPXYPZCFWM7OFHHZDPJZ7MQARV56MDTSBL4QCJMSM"
+    },
+    "thief": {
+     "amount": "500,000 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GAJRNKG6EKGER6MNWW7MWFPBX6DS32H76NWI6JJUDLABUJNVFLU7VFLW"
+    },
+    "leo": {
+     "amount": "5,250 COIN",
+     "page": "https://stellar.expert/explorer/testnet/account/GDTFKWQ3NLUI7GEKWEAKPPN4S5Y4U23YMA73OZYKA45BEDVD6TLOOY2X"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,340"
+   },
+   "moved": {
+    "to": "leo",
+    "amount": "5,000"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABQAAAAEAAAAAAAAAAAAAAABrN0mgAAAAAwdeFzdu2k6++N8YEYkW1oS/dxOTe4q0SGE1aysxnpaEAAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAALpDt0AAAAAAAAAAABQV8gJAAAAEDG744FPILF3GMdnnNiA6MJT1GqQ3QxbD+SDa6wAiUWfABk/ELYAzenIVWmcXyQnzo7GAg928wlpZSFE+V2PxcG",
+    "cosigner": {
+     "status": "signed",
+     "deposit": "075e17376eda4ebef8df18118916d684bf7713937b8ab44861356b2b319e9684",
+     "envelope": "AAAAAgAAAACY41dyqVDTTCZ98PyItmfcU58jenP2QBGvfMHOQV8gJAAAJxAAY/r6AAAABQAAAAEAAAAAAAAAAAAAAABrN0mgAAAAAwdeFzdu2k6++N8YEYkW1oS/dxOTe4q0SGE1aysxnpaEAAAAAQAAAAAAAAABAAAAAOZVWhtq6I+YirEAp728l3HKa3hgP7dnCgc6Eg6j9NbnAAAAAUNPSU4AAAAAB6wi0/AHs2+j1+oyu30QzvzwzfeDR9XF1AJZVe5AGuMAAAALpDt0AAAAAAAAAAACQV8gJAAAAEDG744FPILF3GMdnnNiA6MJT1GqQ3QxbD+SDa6wAiUWfABk/ELYAzenIVWmcXyQnzo7GAg928wlpZSFE+V2PxcGlOBYRQAAAEBPZ1i99Zy1AAMRRwG44Qnpbi1EyemGuVxw9WYVkZ68595HuRXAKnFhjP6OXJ1CTFS/FTQ45Ud1eriSM4U7KbMO",
+     "hash": "38b2e1e0b70a1dcfacbb70d0299024bbad17f4cbdca082ba85e48455758060a6"
+    },
+    "network": {
+     "status": "SUCCESS",
+     "ledger": 6552340,
+     "hash": "38b2e1e0b70a1dcfacbb70d0299024bbad17f4cbdca082ba85e48455758060a6"
+    }
+   },
+   "proofs": [
+    {
+     "step": "The owner says yes",
+     "decidedBy": "rulebook contract",
+     "reason": "Approved by the owner. The contract wrote it down.",
+     "network": "testnet",
+     "tx": "6a128102a544565cae15adb1bccc6bf34c1e3afee6f57d0c5f965ad5f4dc21f0"
+    },
+    {
+     "step": "Leo gets 5,000",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Signed. The payment that came in has the same receiver and the same amount, and the owner said yes.",
+     "network": "testnet",
+     "tx": "38b2e1e0b70a1dcfacbb70d0299024bbad17f4cbdca082ba85e48455758060a6"
+    }
+   ]
+  },
+  "base open": {
+   "title": "setup",
+   "said": "A second test bridge is ready. It pays out test XLM and has Drawbridge from the start.",
+   "seconds": 17.93,
+   "rows": [
+    {
+     "row": "accounts",
+     "state": "passed",
+     "detail": "",
+     "links": [
+      [
+       "bridge wallet",
+       "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+      ]
+     ]
+    },
+    {
+     "row": "contract",
+     "state": "passed",
+     "detail": "CBWO…72YO",
+     "links": [
+      [
+       "contract",
+       "https://stellar.expert/explorer/testnet/contract/CBWOTJJWGOUJ7KF4B74NOUJYWHDHAJC6JIGALYUBX5GCSM5TLVLZ72YO"
+      ]
+     ]
+    },
+    {
+     "row": "keys",
+     "state": "passed",
+     "detail": "3 keys, 2 are needed",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/c865a952480d663ac2ab5d1d7c87ce0cfedd7dcabcc88f7172a22aef2d052114"
+      ]
+     ]
+    },
+    {
+     "row": "proved",
+     "state": "passed",
+     "detail": "Needs 2 keys for every payment",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "9,999.99 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+    },
+    "thief": {
+     "amount": "0 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GAK6Z4VFOAHU6FY2AN2EJCJ3GYA646JKY4O4AGZNFBQHZDMJ5QKCJAZ4"
+    },
+    "leo": {
+     "amount": "10,060 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GDXCDCIXWFRIMYTJEOEW26AU3PQEE4ZKCTQ3OPGCK4SGYOLQOA2YJZTV"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,316"
+   },
+   "proofs": [
+    {
+     "step": "The wallet gets its second key",
+     "decidedBy": "Stellar network",
+     "reason": "From now on this wallet needs two of its three keys.",
+     "network": "testnet",
+     "tx": "c865a952480d663ac2ab5d1d7c87ce0cfedd7dcabcc88f7172a22aef2d052114",
+     "account": "GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+    }
+   ]
+  },
+  "base ours": {
+   "title": "payout",
+   "said": "Paid. 0.001 ETH came in on Base, so 10 XLM went out on Stellar. Submit it again to ask for the same money twice.",
+   "seconds": 13.793,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "10 XLM to the receiver, GDXC…JZTV",
+     "links": [
+      [
+       "deposit",
+       "https://sepolia.basescan.org/tx/0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GBQW…T4T5",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "10 XLM to GDXC…JZTV",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "sepolia.base.org: 0.001 ETH = 10 XLM for GDXC…JZTV, 11,031 confirmations",
+     "links": [
+      [
+       "deposit",
+       "https://sepolia.basescan.org/tx/0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDXC…JZTV",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "10 in, 10 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "passed",
+     "detail": "Cleared",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/f355d5a183c1698183f3f047f46bac2f395581b75bfe4fe6f8acb3e0429a3e73"
+      ]
+     ]
+    },
+    {
+     "row": "decision",
+     "state": "passed",
+     "detail": "Signed with the second key",
+     "links": []
+    },
+    {
+     "row": "stellar",
+     "state": "passed",
+     "detail": "Ledger 6,552,319",
+     "links": [
+      [
+       "transaction",
+       "https://stellar.expert/explorer/testnet/tx/b699b0342124a777a7052441a1e8a7c89f8ac538c1e2fb086b2fa789dd2235cf"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "9,989.99 XLM",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "9,989.99 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+    },
+    "thief": {
+     "amount": "0 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GAK6Z4VFOAHU6FY2AN2EJCJ3GYA646JKY4O4AGZNFBQHZDMJ5QKCJAZ4"
+    },
+    "leo": {
+     "amount": "10,070 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GDXCDCIXWFRIMYTJEOEW26AU3PQEE4ZKCTQ3OPGCK4SGYOLQOA2YJZTV"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,319"
+   },
+   "moved": {
+    "to": "leo",
+    "amount": "10"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAABhZ2wi5rjVQRYwA4d3XtUWMkw1yYYO9LUFLqGqjr4ySQAAJxAAY/r6AAAAAgAAAAEAAAAAAAAAAAAAAABrN0k1AAAAA1cWz2Hqu50ExUPVca9KSbXVQibnpn8ktnu1gh8+XKmpAAAAAQAAAAAAAAABAAAAAO4hiRexYoZiaSOJbXgU2+BCcyoU4bc8wlckbDlwcDWEAAAAAAAAAAAF9eEAAAAAAAAAAAGOvjJJAAAAQAYjxS9vGGdOA+eIFSluW5ixTPTCSMPMaCYjwSfaGPgae6IyLZn6+nZo3qw1NiZuNZhVBOWoSrvrMxJednnGzg4=",
+    "cosigner": {
+     "status": "signed",
+     "deposit": "5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9",
+     "envelope": "AAAAAgAAAABhZ2wi5rjVQRYwA4d3XtUWMkw1yYYO9LUFLqGqjr4ySQAAJxAAY/r6AAAAAgAAAAEAAAAAAAAAAAAAAABrN0k1AAAAA1cWz2Hqu50ExUPVca9KSbXVQibnpn8ktnu1gh8+XKmpAAAAAQAAAAAAAAABAAAAAO4hiRexYoZiaSOJbXgU2+BCcyoU4bc8wlckbDlwcDWEAAAAAAAAAAAF9eEAAAAAAAAAAAKOvjJJAAAAQAYjxS9vGGdOA+eIFSluW5ixTPTCSMPMaCYjwSfaGPgae6IyLZn6+nZo3qw1NiZuNZhVBOWoSrvrMxJednnGzg5PDsL7AAAAQLza16GCfWVsPGMIflMPlB3MZRWb+OKd18CRhivd3BV8Z/rrl0Wwr8gRNgvpKLdSQrpNz/NFaYnO4C5hMmU/vAM=",
+     "hash": "b699b0342124a777a7052441a1e8a7c89f8ac538c1e2fb086b2fa789dd2235cf"
+    },
+    "network": {
+     "status": "SUCCESS",
+     "ledger": 6552319,
+     "hash": "b699b0342124a777a7052441a1e8a7c89f8ac538c1e2fb086b2fa789dd2235cf"
+    }
+   },
+   "proofs": [
+    {
+     "step": "We paid in 0.001 ETH on Base",
+     "decidedBy": "Base network",
+     "reason": "A real payment on a test network. Its data names the receiver on Stellar.",
+     "network": "base-sepolia",
+     "tx": "0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9",
+     "account": "0x238d639ab2a7fc1cda4898fe2fb5bfe2417cac44"
+    },
+    {
+     "step": "The receiver gets 10",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Signed. The payment that came in has the same receiver and the same amount.",
+     "network": "testnet",
+     "tx": "b699b0342124a777a7052441a1e8a7c89f8ac538c1e2fb086b2fa789dd2235cf"
+    }
+   ]
+  },
+  "base again": {
+   "title": "payout",
+   "said": "Refused. This deposit was used already.",
+   "seconds": 8.241,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "10 XLM to the receiver, GDXC…JZTV",
+     "links": [
+      [
+       "deposit",
+       "https://sepolia.basescan.org/tx/0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GBQW…T4T5",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "10 XLM to GDXC…JZTV",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "passed",
+     "detail": "sepolia.base.org: 0.001 ETH = 10 XLM for GDXC…JZTV, 11,101 confirmations",
+     "links": [
+      [
+       "deposit",
+       "https://sepolia.basescan.org/tx/0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9"
+      ]
+     ]
+    },
+    {
+     "row": "receiver",
+     "state": "passed",
+     "detail": "GDXC…JZTV",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "passed",
+     "detail": "10 in, 10 out",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "failed",
+     "detail": "This deposit was used already",
+     "links": []
+    },
+    {
+     "row": "decision",
+     "state": "failed",
+     "detail": "already-signed",
+     "links": [
+      [
+       "note on Stellar",
+       "https://stellar.expert/explorer/testnet/tx/592d87566eaa6c049fe30a7576420e7d78827fab40182e4a75cee7a865ce7ac1"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "9,989.99 XLM, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "9,989.99 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+    },
+    "thief": {
+     "amount": "0 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GAK6Z4VFOAHU6FY2AN2EJCJ3GYA646JKY4O4AGZNFBQHZDMJ5QKCJAZ4"
+    },
+    "leo": {
+     "amount": "10,070 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GDXCDCIXWFRIMYTJEOEW26AU3PQEE4ZKCTQ3OPGCK4SGYOLQOA2YJZTV"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,320"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAABhZ2wi5rjVQRYwA4d3XtUWMkw1yYYO9LUFLqGqjr4ySQAAJxAAY/r6AAAAAwAAAAEAAAAAAAAAAAAAAABrN0lDAAAAA1cWz2Hqu50ExUPVca9KSbXVQibnpn8ktnu1gh8+XKmpAAAAAQAAAAAAAAABAAAAAO4hiRexYoZiaSOJbXgU2+BCcyoU4bc8wlckbDlwcDWEAAAAAAAAAAAF9eEAAAAAAAAAAAGOvjJJAAAAQEEA59m4Yr6InMkVjo2H5VI/dXKp4vUftJTkRKO0jFbNY4XPMcLqFQjooOXVD7PA5G7Jo+7V43xm6GR0PYBhOgI=",
+    "cosigner": {
+     "status": "refused",
+     "code": "already-signed",
+     "reason": "This payout is signed. Send that one."
+    }
+   },
+   "proofs": [
+    {
+     "step": "We paid in 0.001 ETH on Base",
+     "decidedBy": "Base network",
+     "reason": "A real payment on a test network. Its data names the receiver on Stellar.",
+     "network": "base-sepolia",
+     "tx": "0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9",
+     "account": "0x238d639ab2a7fc1cda4898fe2fb5bfe2417cac44"
+    },
+    {
+     "step": "The owner asks for 10 for our deposit on Base",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Refused. This deposit was used already.",
+     "network": "testnet",
+     "account": "GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5",
+     "balance": "9,989.99",
+     "unit": "XLM",
+     "note": "592d87566eaa6c049fe30a7576420e7d78827fab40182e4a75cee7a865ce7ac1"
+    }
+   ]
+  },
+  "base other": {
+   "title": "payout",
+   "said": "Refused. That transaction paid nothing to the bridge.",
+   "seconds": 5.153,
+   "rows": [
+    {
+     "row": "build",
+     "state": "passed",
+     "detail": "10 XLM to the receiver, GDXC…JZTV",
+     "links": [
+      [
+       "deposit",
+       "https://sepolia.basescan.org/tx/0xe8e7d9c3d610dc48cdf5b59710462cc22b697c355bace2601a4eb13c9e9e6ad6"
+      ]
+     ]
+    },
+    {
+     "row": "key",
+     "state": "passed",
+     "detail": "1 of 2 keys: GBQW…T4T5",
+     "links": []
+    },
+    {
+     "row": "sent",
+     "state": "passed",
+     "detail": "10 XLM to GDXC…JZTV",
+     "links": []
+    },
+    {
+     "row": "deposit",
+     "state": "failed",
+     "detail": "sepolia.base.org: That transaction paid nothing to the bridge",
+     "links": []
+    },
+    {
+     "row": "receiver",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "amount",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "rulebook",
+     "state": "skipped",
+     "detail": "",
+     "links": []
+    },
+    {
+     "row": "decision",
+     "state": "failed",
+     "detail": "no-such-deposit",
+     "links": [
+      [
+       "note on Stellar",
+       "https://stellar.expert/explorer/testnet/tx/9f4231b9fb37924d82b1b23f23b9c61f5e3752dc53c403f3f0fc67eac7773531"
+      ]
+     ]
+    },
+    {
+     "row": "balance",
+     "state": "passed",
+     "detail": "9,989.99 XLM, unchanged",
+     "links": [
+      [
+       "wallet",
+       "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+      ]
+     ]
+    }
+   ],
+   "balances": {
+    "wallet": {
+     "amount": "9,989.99 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5"
+    },
+    "thief": {
+     "amount": "0 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GAK6Z4VFOAHU6FY2AN2EJCJ3GYA646JKY4O4AGZNFBQHZDMJ5QKCJAZ4"
+    },
+    "leo": {
+     "amount": "10,070 XLM",
+     "page": "https://stellar.expert/explorer/testnet/account/GDXCDCIXWFRIMYTJEOEW26AU3PQEE4ZKCTQ3OPGCK4SGYOLQOA2YJZTV"
+    },
+    "keys": "2 of 3",
+    "guarded": true,
+    "ledger": "6,552,321"
+   },
+   "raw": {
+    "transaction": "AAAAAgAAAABhZ2wi5rjVQRYwA4d3XtUWMkw1yYYO9LUFLqGqjr4ySQAAJxAAY/r6AAAAAwAAAAEAAAAAAAAAAAAAAABrN0lLAAAAA+jn2cPWENxIzfW1lxBGLMIraXw1W6ziYBpOsTyenmrWAAAAAQAAAAAAAAABAAAAAO4hiRexYoZiaSOJbXgU2+BCcyoU4bc8wlckbDlwcDWEAAAAAAAAAAAF9eEAAAAAAAAAAAGOvjJJAAAAQIyRrOw6gdBP+AvDs6vPXkVJiIx4pVLJ5WeP2TbHv6dR58sk2x7WExUBKpu0w6i4T0/BVbuSAZHAvfKenzH+/AE=",
+    "cosigner": {
+     "status": "refused",
+     "code": "no-such-deposit",
+     "reason": "That transaction paid nothing to the bridge"
+    }
+   },
+   "proofs": [
+    {
+     "step": "A real payment on Base to another address",
+     "decidedBy": "Base network",
+     "reason": "It is real, but it did not go to the vault of the bridge.",
+     "network": "base-sepolia",
+     "tx": "0xe8e7d9c3d610dc48cdf5b59710462cc22b697c355bace2601a4eb13c9e9e6ad6",
+     "account": "0x6456961079075bc2b29273e2c8be5c4911179662"
+    },
+    {
+     "step": "The owner asks for 10 for a payment that went to another address",
+     "decidedBy": "Drawbridge co-signer",
+     "reason": "Refused. That transaction paid nothing to the bridge.",
+     "network": "testnet",
+     "account": "GBQWO3BC424NKQIWGABYO5262ULDETBVZGDA55FVAUXKDKUOXYZET4T5",
+     "balance": "9,989.99",
+     "unit": "XLM",
+     "note": "9f4231b9fb37924d82b1b23f23b9c61f5e3752dc53c403f3f0fc67eac7773531"
+    }
+   ]
   }
+ }
 }
