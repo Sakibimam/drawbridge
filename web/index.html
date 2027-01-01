@@ -10,17 +10,19 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+<div class="first">
 <nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">Try it</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
-<main>
-  <header class="intro">
+<header class="intro">
     <h1>A second lock for crypto bridges, so one stolen key can't empty them</h1>
-    <div>
       <p class="lead">A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout before it leaves: did a customer really pay this in? If nobody did, no coins go out.</p>
       <p class="go"><a class="button" href="#try">See it stop a theft</a> <span>Two minutes, pretend coins, no account.</span></p>
-    </div>
-  </header>
-
-  <section class="strip" aria-label="What Drawbridge does, in three pictures">
+</header>
+<div class="view"><!-- drawing: river --></div>
+</div>
+<main>
+  <section id="pictures">
+    <h2>What it does, in three pictures</h2>
+    <div class="strip">
     <figure>
       <figcaption><strong>This is a bridge.</strong> Ana pays 250 coins in. The bridge pays 250 coins out to Leo, on another blockchain.</figcaption>
       <!-- drawing: crossing -->
@@ -33,6 +35,7 @@
       <figcaption><strong>This is Drawbridge.</strong> It holds a second key and looks for the customer's payment. No payment in, no coins out.</figcaption>
       <!-- drawing: stopped -->
     </figure>
+    </div>
   </section>
 
   <section id="get">

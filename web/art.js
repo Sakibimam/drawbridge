@@ -102,8 +102,29 @@ const sign = (x, y, lines, w) => `<path d="M${x} ${y}v-46" ${ink(6)}/><path d="M
 
 const picture = (w, h, title, inside) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${title}">${inside}</svg>`;
 
-/** The story at the top of the first page. */
+const cloud = (x, y, size = 1) => `<path transform="translate(${x} ${y}) scale(${size})" d="M-62 0c-16 0-18-22 0-24 2-20 30-26 40-10 14-16 42-6 40 12 24-4 30 22 8 22z" fill="#fff"/>`;
+
+/** The pictures of the first page. */
 export const story = {
+  // A narrow screen shows only the middle, so the bridge and the guard stand there.
+  river: `<svg viewBox="0 0 1600 380" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A bag of 250 coins crosses a bridge. A guard in a yellow coat stops it, checks that it was paid in, and opens the barrier.">
+    ${cloud(330, 150, 0.8)}${cloud(1120, 158, 0.7)}
+    <path d="M0 262c150-70 300-58 430-22s240 30 380-8 300-46 430-14 260 30 360-16v178H0z" fill="#b5dbe9"/>
+    <path d="M0 318h1600v62H0z" fill="#3f8fd2"/><path d="M600 340h54M704 358h40M800 338h62M930 360h34M1000 342h44" ${ink(3.5, '#fff')}/>
+    ${house(70, 288, 62, 92, '#fff', RED, [[14, 74], [38, 74], [14, 40], [38, 40]])}${house(150, 288, 50, 62, '#f7c8b8', INK, [[20, 44]])}${house(226, 288, 58, 78, '#fff', '#3d5aa8', [[12, 60], [36, 60]])}
+    ${house(1310, 288, 54, 66, '#fff', '#3d5aa8', [[21, 48]])}${house(1386, 288, 64, 98, '#bfe0d0', INK, [[14, 80], [40, 80], [14, 46], [40, 46]])}${house(1476, 288, 52, 70, '#fff', RED, [[21, 50]])}
+    <path d="M-10 288c180-10 380-8 560-2 16 22 12 60 20 100H-10z" fill="#7dbb5c" ${line}/><path d="M1610 288c-180-10-380-8-560-2-16 22-12 60-20 100h580z" fill="#e7b04a" ${line}/>
+    <path d="M640 296h30v90h-30zM930 296h30v90h-30z" fill="#8d97b8" ${line}/>
+    <path d="M540 284h520v19H540z" fill="${INK}" ${line}/>
+    ${at(452, 312, ana(), 0.86)}${at(1216, 312, leo(), -0.86)}
+    ${at(905, 283, guard(`${guardLeftArm}${at(-2, -52, book, 1.05)}${hand(-16, -66, SKIN.guard)}`), -0.86)}
+    <g class="paid-in"><g transform="translate(-59 72)"><path d="M886 78c0-14 9-22 21-22s21 8 21 22-9 21-21 21-21-7-21-21z" fill="${GREEN}" ${line}/><path d="M897 78l7 8 13-15" fill="none" ${ink(5, '#fff')}/></g></g>
+    <g class="parcel"><g transform="translate(0 283) scale(.86)">${bag('250', YELLOW, 18)}</g></g>
+    <path d="M662 284v-96h136v96z" fill="#fff" ${line}/><path d="M646 190l84-54 84 54z" fill="#3d5aa8" ${line}/>
+    <text x="730" y="180" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Bridge</text>${at(730, 283, safe({ locks: 2 }), 0.52)}
+    <path d="M976 284v-54" ${ink(9)}/><g class="boom"><path d="M976 238h-92" ${ink(15)}/><path d="M976 238h-92" ${ink(9, '#fff')}/><path d="M970 238h-84" stroke="${RED}" stroke-width="9" stroke-dasharray="14 13"/></g>
+  </svg>`,
+
   crossing: picture(600, 380, 'Ana pays 250 coins in on the left side of the river. The bridge pays 250 coins out to Leo on the right side.', `
     <path d="M0 0h600v380H0z" fill="#fbd9c9"/>
     <path d="M0 232c60-36 118-40 176-14s120 20 190-6 160-22 234 12v156H0z" fill="#f3b9a6"/>

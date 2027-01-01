@@ -10,7 +10,7 @@ A crypto bridge moves money from one blockchain to another. All that money sits 
 
 Drawbridge adds a second key. It only turns when a customer really paid in, the same amount for the same person. The money stays in the bridge's own wallet.
 
-![The first page, in three pictures: a bridge pays 250 coins to Leo, a thief with the key takes everything, and Drawbridge refuses because nobody paid in.](docs/demo.png)
+![The first page. A bag of 250 coins crosses a bridge, and a guard checks that somebody paid it in before the barrier opens.](docs/demo.png)
 
 ## Try it
 

@@ -19,7 +19,7 @@
 * { box-sizing: border-box; margin: 0; }
 p, li, figcaption { text-wrap: pretty; }
 /* Everything lines up with these edges, also in a band that is as wide as the page. */
-nav, footer, body > header, main > * { padding-inline: max(1.25rem, calc(50% - 41rem)); }
+nav, footer, .intro, body > header, main > * { padding-inline: max(1.25rem, calc(50% - 41rem)); }
 body > header > nav { padding-inline: 0; }
 a { color: inherit; text-underline-offset: 0.2em; }
 :focus-visible { outline: 3px solid var(--river); outline-offset: 3px; }
@@ -158,17 +158,42 @@ footer { display: flex; flex-wrap: wrap; gap: 0.3rem 1.8rem; margin-top: 5rem; p
 code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 
 /* The first page: the story in three pictures */
-.intro { display: grid; gap: 0 3.5rem; align-items: end; }
-.intro h1 { margin: 1.3rem 0 1rem; }
-.go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.2rem; margin-top: 1.2rem; }
+/* One screen: the words in a clear sky, and the picture under them, never behind them. */
+.first { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: #dcf0f9; }
+.intro { display: flex; flex-direction: column; align-items: center; padding-block: clamp(0.8rem, 4.5svh, 4rem) 1rem; text-align: center; }
+.intro h1 { margin: 0; max-width: 21ch; font-size: clamp(2rem, min(5.4vw, 7.4svh), 4.75rem); }
+.intro .lead { margin-top: clamp(0.7rem, 2.2svh, 1.5rem); max-width: 62ch; text-wrap: balance; }
+.go { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-top: clamp(1rem, 3svh, 2rem); }
 .button { display: inline-block; width: auto; margin: 0; }
-.strip { display: grid; gap: 1rem; margin-top: 1.8rem; }
+.go .button { padding: 1.05rem 2.4rem 0.9rem; font-size: 1.375rem; }
+.view { position: relative; flex: 1; min-height: max(10.5rem, 19vw); border-bottom: 3px solid var(--river); overflow: hidden; }
+.view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* The bag goes into the bridge, waits for the guard, and gets through. */
+.parcel { transform: translateX(842px); animation: parcel 11s ease-in-out infinite; }
+.boom { transform-origin: 976px 238px; animation: boom 11s ease-in-out infinite; }
+.paid-in { opacity: 0; animation: paid-in 11s linear infinite; }
+@keyframes parcel {
+  0% { transform: translateX(512px); opacity: 0; }
+  4%, 8% { transform: translateX(512px); opacity: 1; }
+  28%, 34% { transform: translateX(730px); }
+  44%, 62% { transform: translateX(842px); }
+  82%, 94% { transform: translateX(1152px); opacity: 1; }
+  98%, 100% { transform: translateX(1152px); opacity: 0; }
+}
+@keyframes boom { 0%, 56% { transform: none; } 62%, 74% { transform: rotate(74deg); } 80%, 100% { transform: none; } }
+@keyframes paid-in { 0%, 51% { opacity: 0; } 53%, 76% { opacity: 1; } 79%, 100% { opacity: 0; } }
+
+#pictures { padding-block: 4rem; }
+#pictures h2 { text-align: center; }
+.strip { display: grid; gap: 1rem; margin-top: 2rem; }
 .strip figure { display: flex; flex-direction: column; margin: 0; border: 3px solid var(--river); background: #fff; }
 .strip figcaption { flex: 1; padding: 0.8rem 1rem 0.7rem; border-bottom: 3px solid var(--river); line-height: 1.38; }
 .strip strong { display: block; margin-bottom: 0.25rem; font: 800 1.2rem/1.3 var(--title); }
 .strip svg { display: block; width: 100%; }
 
-#get, #december, #questions { margin-top: 5rem; }
+#december, #questions { margin-top: 5rem; }
+#get { margin-top: 1rem; }
 #get, #try, #december, #questions { scroll-margin-top: 1rem; }
 .sides { display: grid; gap: 2rem 3.5rem; margin-top: 1.4rem; }
 .sides h3 { font-size: 1.375rem; }
@@ -282,7 +307,8 @@ button.quiet:hover:enabled { background: var(--paper); }
   .sides { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 60rem) {
-  .intro { grid-template-columns: 1.2fr 1fr; }
+  /* The cartoon gets a screen of its own. */
+  #pictures { display: flex; flex-direction: column; justify-content: center; min-height: 100svh; padding-inline: max(1.25rem, calc(50% - 46rem)); }
   .strip { grid-template-columns: 600fr 440fr 520fr; gap: 0.9rem; }
   #story { grid-template-columns: 1fr 1.35fr; gap: 3.5rem; margin-top: 2.2rem; }
   #questions { display: grid; grid-template-columns: 1fr 2.2fr; gap: 3.5rem; }
@@ -291,7 +317,21 @@ button.quiet:hover:enabled { background: var(--paper); }
   #steps li { grid-template-columns: 1fr; align-content: start; }
   #steps svg { width: 3.4rem; }
 }
+/* A wide screen takes the headline in two lines, and the button lands in the middle. */
+@media (min-width: 60rem) {
+  .intro { padding-top: clamp(0.8rem, 26svh - 8.5rem, 9rem); }
+  .intro h1 { max-width: 32ch; }
+  .intro .lead { max-width: 84ch; }
+}
+@media (min-width: 60rem) and (max-height: 52rem) {
+  .first nav { padding-block: 0.7rem 0; }
+  .intro .lead { font-size: 1.125rem; }
+  .go .button { padding: 0.8rem 2.2rem 0.65rem; }
+}
 @media (max-width: 30rem) {
+  .first nav { padding-block: 0.7rem 0; }
+  .intro .lead { font-size: 1.0625rem; line-height: 1.4; }
+  .go .button { padding: 0.8rem 1.8rem 0.65rem; font-size: 1.25rem; }
   nav .name { width: 100%; }
   #money { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--river); }
   #money > div { background: #fff; }
