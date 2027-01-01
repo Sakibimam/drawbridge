@@ -49,10 +49,11 @@ export class Rulebook {
     return (await instances(this.chain, [this.contract])).get(this.contract)?.hash === CODE;
   }
 
+  /** `written` is the transaction that asked and wrote it down. */
   async admit(key, { deposit, to, amount, hash, until }) {
-    const { value } = await this.chain.call(key, this.contract, 'admit',
+    const { value, hash: written } = await this.chain.call(key, this.contract, 'admit',
       bytes(deposit), arg.address(to), arg.i128(amount), bytes(hash), arg.u64(until));
-    return state(value);
+    return { ...state(value), written };
   }
 
   record(key, { deposit, hash, until }) {

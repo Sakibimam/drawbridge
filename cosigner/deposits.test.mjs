@@ -16,7 +16,7 @@ const found = (tx, ...payments) => {
 const refused = (promise, code) => assert.rejects(promise, { name: 'No', code });
 
 test('reads who gets how much', async () => {
-  assert.deepEqual(await found({}, payment()), { to: alice.publicKey(), amount: 10_000n, from: thief.publicKey() });
+  assert.deepEqual(await found({}, payment()), { to: alice.publicKey(), amount: 10_000n, from: thief.publicKey(), server: undefined });
 });
 
 test('refuses what is no deposit', async () => {
@@ -46,5 +46,6 @@ test('a silent server is no answer', async () => {
       payments: () => ({}),
     },
   };
-  await assert.rejects(new StellarDeposits(chain, { vault: vault.publicKey() }).find('00'), /busy/);
+  chain.network = { horizon: 'https://horizon.example' };
+  await assert.rejects(new StellarDeposits(chain, { vault: vault.publicKey() }).find('00'), { message: 'busy', server: 'https://horizon.example' });
 });

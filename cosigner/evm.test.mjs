@@ -40,7 +40,7 @@ const refused = (promise, code) => assert.rejects(promise, { name: 'No', code })
 
 test('reads who gets how much', async () => {
   const asked = [];
-  assert.deepEqual(await found({ asked }), { to: alice.publicKey(), amount: 100_000_000n, from: SENDER });
+  assert.deepEqual(await found({ asked }), { to: alice.publicKey(), amount: 100_000_000n, from: SENDER, confirmations: 3, server: 'https://rpc.example' });
   assert.deepEqual(asked, [
     ['https://rpc.example', 'POST', 'eth_getTransactionByHash', `0x${HASH}`],
     ['https://rpc.example', 'POST', 'eth_getTransactionReceipt', `0x${HASH}`],
@@ -50,7 +50,7 @@ test('reads who gets how much', async () => {
 
 test('refuses what is no deposit', async () => {
   await refused(found({ tx: null, receipt: null }), 'no-such-deposit');
-  await refused(found({ tx: { to: SENDER } }), 'no-such-deposit');
+  await assert.rejects(found({ tx: { to: SENDER } }), { name: 'No', code: 'no-such-deposit', server: 'https://rpc.example' });
   await refused(found({ tx: { to: null } }), 'no-such-deposit');
   await refused(found({ tx: { from: VAULT } }), 'no-such-deposit');
   await refused(new EvmDeposits({ rpc: '', vault: VAULT, weiPerStroop: 1 }).find('00'), 'no-such-deposit');

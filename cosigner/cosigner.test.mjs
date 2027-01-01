@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import {
   Account, Asset, Keypair, Memo, Networks, Operation, TransactionBuilder,
 } from '@stellar/stellar-sdk';
-import { Cosigner } from './cosigner.mjs';
+import { CHECKS, Cosigner } from './cosigner.mjs';
+import { No } from './policy.mjs';
 import { readRefusals, recordRefusal } from './refusals.mjs';
 
 const [wallet, key, alice, issuer] = Array.from({ length: 4 }, () => Keypair.random());
@@ -23,7 +24,7 @@ function payout(amount = '5') {
 }
 
 /** A co-signer in a world where every answer can be chosen. */
-function world({ state = { name: 'Cleared' }, history = missing, rpc = 'NOT_FOUND', admit, record, note = async () => 'ff' } = {}) {
+function world({ state = { name: 'Cleared' }, history = missing, rpc = 'NOT_FOUND', admit, record, note = async () => 'ff', trace, find } = {}) {
   const calls = [];
   const notes = [];
   const signer = new Cosigner({
@@ -39,7 +40,8 @@ function world({ state = { name: 'Cleared' }, history = missing, rpc = 'NOT_FOUN
     key,
     wallet: wallet.publicKey(),
     asset,
-    deposits: { find: async () => ({ to: alice.publicKey(), amount: 50_000_000n }) },
+    deposits: { find: find ?? (async () => ({ to: alice.publicKey(), amount: 50_000_000n, server: 'https://far.example' })) },
+    trace,
     rulebook: {
       admit: async () => { calls.push('admit'); return admit ? admit() : state; },
       record: async () => { calls.push('record'); return record?.(); },
@@ -199,4 +201,57 @@ test('the audit reads the notes of the co-signer and nothing else', async () => 
   const query = new Proxy({}, { get: (_, name) => (name === 'call' ? async () => page : () => query) });
   const chain = { patiently: (ask) => ask(), horizon: { operations: () => query } };
   assert.deepEqual(await readRefusals(chain, key.publicKey()), [{ code: 'wrong-amount', deposit: DEPOSIT, at: 'now', hash: 'ff' }]);
+});
+
+/** What `trace` hears about one payout. */
+async function traced(more, amount) {
+  const steps = [];
+  const { signer } = world({ ...more, trace: (one) => steps.push(one) });
+  await signer.sign(payout(amount).toXDR()).catch(() => {});
+  await signer.noting;
+  return { steps, short: steps.map(({ check, state }) => `${check} ${state}`), of: (check, state) => steps.find((one) => one.check === check && one.state === state)?.detail };
+}
+const upTo = (n) => CHECKS.slice(0, n).flatMap((check) => [`${check} running`, `${check} passed`]);
+
+test('the trace tells every check in order, and what was found', async () => {
+  const { short, of } = await traced({ state: { name: 'Cleared', written: 'aa' } });
+  assert.deepEqual(short, upTo(6));
+  assert.deepEqual(of('deposit-found', 'passed'), {
+    deposit: DEPOSIT, to: alice.publicKey(), amount: 50_000_000n, server: 'https://far.example',
+  });
+  assert.deepEqual(of('rulebook', 'passed'), { state: 'Cleared', hash: 'aa' });
+  assert.equal(of('signed-or-refused', 'passed').status, 'signed');
+});
+
+test('after a refusal the trace skips the rest and names the note', async () => {
+  const { short, steps } = await traced({}, '6');
+  assert.deepEqual(short, [...upTo(3), 'amount running', 'amount failed', 'rulebook skipped', 'signed-or-refused failed', 'signed-or-refused failed']);
+  assert.equal(steps.at(-2).detail.code, 'wrong-amount');
+  assert.equal(steps.at(-1).detail.note, 'ff');
+});
+
+test('a missing deposit stops the trace there, with the server that was asked', async () => {
+  const find = async () => { throw Object.assign(new No('no-such-deposit', 'None'), { server: 'https://far.example' }); };
+  const { short, of } = await traced({ find });
+  assert.deepEqual(short.slice(2, 7), ['deposit-found running', 'deposit-found failed', 'receiver skipped', 'amount skipped', 'rulebook skipped']);
+  assert.equal(of('deposit-found', 'failed').server, 'https://far.example');
+});
+
+test('a held payout is neither signed nor refused', async () => {
+  const { short, of } = await traced({ state: { name: 'Held', written: 'aa' } });
+  assert.deepEqual(short.slice(-3), ['rulebook running', 'rulebook failed', 'signed-or-refused skipped']);
+  assert.equal(of('rulebook', 'failed').hash, 'aa');
+  assert.equal(of('signed-or-refused', 'skipped').status, 'held');
+});
+
+test('a server with a problem is traced as unknown and not as a refusal', async () => {
+  const { short, of } = await traced({ find: async () => { throw new Error('busy'); } });
+  assert.equal(short.at(-1), 'signed-or-refused skipped');
+  assert.equal(of('signed-or-refused', 'skipped').status, 'unknown');
+});
+
+test('a trace that breaks changes no answer', async () => {
+  const trace = () => { throw new Error('broken'); };
+  assert.equal((await world({ trace }).signer.sign(payout().toXDR())).status, 'signed');
+  await assert.rejects(world({ trace }).signer.sign(payout('6').toXDR()), no('wrong-amount'));
 });

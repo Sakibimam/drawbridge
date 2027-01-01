@@ -16,6 +16,11 @@ export class StellarDeposits {
 
   /** The deposit with this transaction hash, or a refusal. */
   async find(hash) {
+    const server = this.chain?.network?.horizon;
+    return tellServer(server, async () => ({ ...await this.look(hash), server }));
+  }
+
+  async look(hash) {
     const { tx, payments } = await this.read(hash);
     if (!tx) throw new No('no-such-deposit', 'There is no deposit behind this payout');
     if (!tx.successful) throw new No('failed-deposit', 'That deposit failed on the other chain');
@@ -51,8 +56,26 @@ export class StellarDeposits {
   }
 }
 
+/** A refusal and an error name the server that was asked, too. */
+export async function tellServer(server, find) {
+  try {
+    return await find();
+  } catch (error) {
+    error.server = server;
+    throw error;
+  }
+}
+
+export function compareReceiver(payout, deposit) {
+  if (payout.to !== deposit.to) throw new No('wrong-receiver', 'The deposit was made for somebody else');
+}
+
+export function compareAmount(payout, deposit) {
+  if (payout.amount !== deposit.amount) throw new No('wrong-amount', 'The deposit was for another amount');
+}
+
 /** The payout has to be exactly what the deposit asked for. */
 export function compare(payout, deposit) {
-  if (payout.to !== deposit.to) throw new No('wrong-receiver', 'The deposit was made for somebody else');
-  if (payout.amount !== deposit.amount) throw new No('wrong-amount', 'The deposit was for another amount');
+  compareReceiver(payout, deposit);
+  compareAmount(payout, deposit);
 }
