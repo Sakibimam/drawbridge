@@ -2,7 +2,29 @@
   "network": "base-sepolia",
   "rpc": "https://sepolia.base.org",
   "explorer": "https://sepolia.basescan.org",
-  "vault": null,
+  "vault": "0x238d639ab2a7fc1cda4898fe2fb5bfe2417cac44",
   "weiPerStroop": "10000000",
-  "confirmations": 3
+  "confirmations": 3,
+  "deposit": {
+    "hash": "0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9",
+    "from": "0x6456961079075bc2b29273e2c8be5c4911179662",
+    "to": "GDXCDCIXWFRIMYTJEOEW26AU3PQEE4ZKCTQ3OPGCK4SGYOLQOA2YJZTV",
+    "stroops": "100000000"
+  },
+  "payout": {
+    "hash": "6e9ffa89eef23d89d76a1e1a4ec4f8b24a3de6cb4e7739ca5d1c95cb961bf5ca",
+    "wallet": "GDCQUIGGFU42PLDB73KT74F7W6FMY6SYANMRFBY6DKEGSS5DS4DXF7G3",
+    "rulebook": "CA4S6GGRKMLVRNOZANB4EXQEM5ETAO2KWLV5FIJYK7YG3SDC6ZWXJORS"
+  },
+  "paidAt": "2027-01-01T05:58:05.104Z",
+  "other": {
+    "hash": "0xe8e7d9c3d610dc48cdf5b59710462cc22b697c355bace2601a4eb13c9e9e6ad6",
+    "to": "0x6456961079075bc2b29273e2c8be5c4911179662"
+  },
+  "refusal": {
+    "code": "already-paid",
+    "reason": "This deposit was paid out already",
+    "note": "970d72705bb542ee8d1704e6ed5e1bb3f31620ecce1e21fbe035c2961f9e3e8b",
+    "at": "2027-01-01T05:59:23.680Z"
+  }
 }

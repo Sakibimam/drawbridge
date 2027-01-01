@@ -29,3 +29,14 @@ test('the recorded thief got nothing after the second key', () => {
 test('the recorded run holds no secret key', () => {
   assert.doesNotMatch(text, /\bS[A-Z2-7]{55}\b/);
 });
+
+test('the recorded deposit from Base has every link that the page shows, and no key', () => {
+  const saved = readFileSync(new URL('../deployments/evm.json', import.meta.url), 'utf8');
+  const { vault, deposit, payout, refusal, other } = JSON.parse(saved);
+  for (const hash of [deposit.hash, other.hash]) assert.match(hash, /^0x[0-9a-f]{64}$/);
+  for (const hash of [payout.hash, refusal.note]) assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.match(vault, /^0x[0-9a-f]{40}$/);
+  assert.notEqual(other.to, vault);
+  assert.match(deposit.to, /^G[A-Z2-7]{55}$/);
+  assert.doesNotMatch(saved, /\bS[A-Z2-7]{55}\b/);
+});

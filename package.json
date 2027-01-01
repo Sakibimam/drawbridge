@@ -37,6 +37,7 @@
     "test:server": "node tools/test-server.mjs",
     "protect": "node tools/protect.mjs",
     "cosigner": "node cosigner/server.mjs",
+    "evm:deposit": "node tools/evm-deposit.mjs",
     "evm:pay": "node tools/evm-pay.mjs",
     "decide": "node tools/decide.mjs",
     "audit": "node tools/audit.mjs",
