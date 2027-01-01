@@ -54,6 +54,8 @@ export function startConsole() {
   let busy = false;
   /** The recorded run takes the place of the networks. */
   let playing = false;
+  /** Whether the recording paid the deposit from Base already. */
+  let paidOnBase = false;
   /** One bridge for each source: { story, ready, view, balances }. */
   let worlds = {};
 
@@ -139,6 +141,12 @@ export function startConsole() {
     complain();
   }
 
+  /** People with a keyboard keep their place when the button that they pressed goes away. */
+  function hide(button, yes) {
+    if (yes && document.activeElement === button) $('#submit').focus({ preventScroll: true });
+    button.hidden = yes;
+  }
+
   function complain(text = '') {
     $('#wrong').textContent = text;
     amount.toggleAttribute('aria-invalid', Boolean(text));
@@ -150,7 +158,7 @@ export function startConsole() {
     const off = (button, yes) => { button.disabled = false; button.toggleAttribute('aria-disabled', yes); if (yes) button.setAttribute('aria-disabled', 'true'); };
     const protecting = key() === PROTECT;
     const waiting = playing ? shown.held : story?.waiting;
-    const deciding = Boolean(waiting) && as.value === 'owner';
+    const deciding = Boolean(waiting) && as.value === 'owner' && !story?.paused;
     for (const field of [as, to, amount, deposit]) field.disabled = busy || playing || protecting;
     if (playing && key() === 'base') deposit.disabled = busy;
     // The owner decides about the payout that waits, and about no other one.
@@ -162,8 +170,8 @@ export function startConsole() {
     off($('#back'), busy || (at === 0 && key() !== 'base'));
     off($('#next'), busy || at === STEPS.length - 1);
     $('#next').className = views.get(key())?.done && at < STEPS.length - 1 ? '' : 'quiet';
-    $('#cancel').hidden = !deciding;
-    $('#resume').hidden = !(playing ? shown.paused : story?.paused);
+    hide($('#cancel'), !deciding);
+    hide($('#resume'), !(playing ? shown.paused : story?.paused));
     stepButtons.forEach((button, i) => {
       if (key() === i) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');
@@ -180,7 +188,8 @@ export function startConsole() {
     listed = source.value;
     if (!base) at = next;
     if (changed) {
-      options(deposit, DEPOSITS[source.value]);
+      // Only two deposits from Base are in the recording.
+      options(deposit, DEPOSITS[source.value].slice(0, playing && base ? 2 : undefined));
       options(to, base ? [['leo', `Receiver ${evm.deposit.to.slice(0, 4)}…${evm.deposit.to.slice(-4)}`], ['thief', 'The thief']] : [['thief', 'The thief'], ['leo', 'Leo']]);
       $('#unit').textContent = base ? 'XLM' : 'coins';
       $('[data-label=leo]').textContent = base ? 'Receiver' : 'Leo';
@@ -288,8 +297,8 @@ export function startConsole() {
       Object.assign(last, { said: result.said, done: true, held: Boolean(result.held) });
       views.set(where, last);
       tell(result.said);
-      $('#play').hidden = true;
-      if (result.held) as.value = 'owner';
+      hide($('#play'), true);
+      if (result.held || mine.story.waiting) as.value = 'owner';
       else if (view?.owner) { as.value = (where === 'base' ? BASE : STEPS[where]).form?.[0] ?? 'owner'; }
     } catch (error) {
       console.error(error);
@@ -328,7 +337,7 @@ export function startConsole() {
   function play() {
     reset();
     playing = true;
-    $('#play').hidden = true;
+    hide($('#play'), true);
     $('#restart').textContent = 'Try it live again';
     showBalances(recorded('open').balances);
     choose(0);
@@ -360,11 +369,11 @@ export function startConsole() {
   function submit() {
     if (busy) return;
     const where = key();
-    const deciding = as.value === 'owner' && (playing ? shown.held : here()?.story.waiting);
+    const deciding = as.value === 'owner' && (playing ? shown.held : here()?.story.waiting && !here().story.paused);
     if (playing) {
-      if (where === 'base') playStep({ ours: views.get('base')?.ours ? 'base again' : 'base ours', other: 'base other' }[deposit.value], where);
+      if (where === 'base') playStep({ ours: paidOnBase ? 'base again' : 'base ours', other: 'base other' }[deposit.value], where);
       else playStep(deciding ? 'approve' : STEPS[where].file, where);
-      if (where === 'base' && deposit.value === 'ours') views.get('base').ours = true;
+      if (where === 'base' && deposit.value === 'ours') paidOnBase = true;
       return;
     }
     if (where === PROTECT) { run(); return; }
@@ -391,11 +400,13 @@ export function startConsole() {
     worlds = {};
     views = new Map();
     playing = false;
+    paidOnBase = false;
+    listed = undefined;
     forget();
     complain();
     map.guarded(false);
     showRaw();
-    $('#play').hidden = true;
+    hide($('#play'), true);
     $('#restart').textContent = 'Start again with a new bridge';
   }
 

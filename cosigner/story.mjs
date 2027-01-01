@@ -78,7 +78,7 @@ export function rowOf({ check, state, detail }, story) {
   if (check === 'receiver') return say(state === 'passed' ? short(detail.to) : `Paid in for ${short(found.to)}, asked for ${short(order.to)}`);
   if (check === 'amount') return say(state === 'passed' ? `${units(detail.amount)} in, ${units(order.amount)} out` : `${units(found.amount)} in, ${units(order.amount)} asked for`);
   if (check === 'rulebook') {
-    if (detail.state === 'Held') return say(`Held: ${sentence(detail.reason)}`, tx('transaction', detail.hash), 'held');
+    if (detail.state === 'Held') return say(story.paused ? 'Held: all payouts are paused' : `Held: ${sentence(detail.reason)}`, tx('transaction', detail.hash), 'held');
     return say(state === 'passed' ? detail.state : sentence(detail.reason, detail.code), tx('transaction', detail.hash));
   }
   if (check === 'signed-or-refused') {
@@ -109,7 +109,7 @@ export class Story {
   trace = (step) => {
     const { check, state, detail } = step;
     // A note can be late. It belongs to its own payout and to no other.
-    if (detail.note && detail.deposit !== this.order?.deposit) return;
+    if (detail.note && (detail.deposit !== this.order?.deposit || this.order.paid)) return;
     if (check === 'deposit-found' && state === 'passed') this.found = detail;
     this.watch({ row: rowOf(step, this) });
   };
@@ -289,8 +289,12 @@ export class Story {
 
     const direct = !w.signer || !deposit;
     let result;
-    if (direct && again?.sent && await chain.arrived(again.sent)) result = { paid: again.sent };
-    else {
+    if (direct && again?.sent && await chain.arrived(again.sent)) {
+      this.row('build', 'passed', 'Built the first time');
+      this.row('key', 'passed', 'Signed the first time');
+      this.row('stellar', 'passed', 'Arrived the first time', [['transaction', page('testnet', 'tx', again.sent)]]);
+      result = { paid: again.sent };
+    } else {
       const tx = await writePayout(chain, w, order);
       tell({ transaction: tx.toXDR() });
       const real = deposit && !['made-up'].includes(wish.deposit);
@@ -304,6 +308,7 @@ export class Story {
       } else result = await this.cosign(tx, tell, Boolean(again || approved));
     }
 
+    order.paid = Boolean(result.paid);
     if (result.paid) this.watch({ moved: { to: wish.to, amount: units(wish.amount) } });
     const [now, note] = await Promise.all([this.after(before), result.refused && !direct ? this.noteOf(deposit) : undefined]);
     if (result.refused && now.wallet !== before.wallet) throw new Error('The wallet has another amount than before');
@@ -348,6 +353,8 @@ export class Story {
         // The first try got through, and only its answer was lost. Signed is not paid, so look.
         const { state } = await w.rulebook.payout(order.deposit);
         if (!await w.signer.arrived(state.tx)) throw new Error('Signed, and not on the ledger yet');
+        order.paid = true;
+        this.row('rulebook', 'passed', 'Cleared the first time');
         this.row('decision', 'passed', 'Signed the first time');
         this.row('stellar', 'passed', 'Arrived the first time', [['transaction', page('testnet', 'tx', state.tx)]]);
         return { paid: state.tx };
@@ -368,6 +375,7 @@ export class Story {
   /** What happened, in one or two plain sentences. */
   say({ as, to, amount, deposit }, who, { paid, held, refused }, direct) {
     const sum = units(amount);
+    if (held && this.paused) return 'All payouts are paused, so this one waits too. The owner has to open the bridge again first.';
     if (held) return `This bridge lets ${units(LIMIT)} out in a day. More than that waits for its owner. You are the owner now: should ${who} get ${sum}?`;
     if (refused) {
       if (direct) return `Refused by Stellar. ${refused}.`;
@@ -383,7 +391,7 @@ export class Story {
     const wallet = { network: 'testnet', account: this.w.wallet.publicKey() };
     if (held) {
       return {
-        step: `${sum} for ${who} has to wait`, decidedBy: BY.rulebook, reason: `Held. It is more than the ${units(LIMIT)} that may leave in a day.`, network: 'testnet', account: this.w.rulebook.contract,
+        step: `${sum} for ${who} has to wait`, decidedBy: BY.rulebook, reason: this.paused ? 'Held. All payouts are paused.' : `Held. It is more than the ${units(LIMIT)} that may leave in a day.`, network: 'testnet', account: this.w.rulebook.contract,
       };
     }
     if (refused) {
@@ -420,7 +428,7 @@ export class Story {
     const result = await this.submit(waiting.wish, { approved: waiting.deposit });
     return {
       ...result,
-      said: result.paid ? `You said yes, so Leo gets ${units(waiting.wish.amount)}.` : result.said,
+      said: result.paid ? `You said yes, so ${this.name(waiting.wish.to)} gets ${units(waiting.wish.amount)}.` : result.said,
       proofs: [{
         step: 'The owner says yes', decidedBy: BY.rulebook, reason: 'Approved by the owner. The contract wrote it down.', network: 'testnet', tx,
       }, ...result.proofs],

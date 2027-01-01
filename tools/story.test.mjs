@@ -43,6 +43,7 @@ test('a server with a problem is never shown as a refusal', () => {
   assert.equal(rowOf({ check: 'deposit-found', state: 'failed', detail: { reason: 'busy' } }, story).state, 'error');
   assert.equal(rowOf({ check: 'deposit-found', state: 'failed', detail: { code: 'no-such-deposit', reason: 'None.', server: 'https://far.example' } }, story).detail, 'far.example: None');
   assert.equal(rowOf({ check: 'rulebook', state: 'failed', detail: { state: 'Held', reason: 'Too much', hash: 'aa' } }, story).state, 'held');
+  assert.match(rowOf({ check: 'rulebook', state: 'failed', detail: { state: 'Held', reason: 'Too much', hash: 'aa' } }, { ...story, paused: true }).detail, /paused/);
 });
 
 test('the recorded run holds no secret key', () => {
