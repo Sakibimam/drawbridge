@@ -63,7 +63,8 @@ export async function audit(chain, rulebook) {
   const keys = await readWallet(chain, wallet);
   const weak = [];
   const { thresholds, signers, offers, balances } = keys;
-  const asset = balances.filter((one) => one.asset_code).map((one) => new Asset(one.asset_code, one.asset_issuer))
+  const asset = balances.filter((one) => one.asset_code || one.asset_type === 'native')
+    .map((one) => (one.asset_code ? new Asset(one.asset_code, one.asset_issuer) : Asset.native()))
     .find((one) => one.contractId(chain.network.passphrase) === config.token);
   if (!asset) weak.push('The wallet does not hold the asset that the rulebook is for');
   const { open = [], complete = true, since: from } = asset ? await spenders(chain, wallet, asset) : {};

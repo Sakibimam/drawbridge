@@ -73,20 +73,39 @@ export function makeRules(chain, w) {
 
 /** Turns the protection on. The money stays where it is. */
 export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
-  await farSide(other, w);
+  if (!w.deposits) {
+    await farSide(other, w);
+    w.deposits = new StellarDeposits(other, { vault: w.vault.publicKey() });
+  }
   w.rulebook ??= await makeRules(chain, w);
   report({ text: 'The limits are public', contract: w.rulebook.contract });
   const { hash } = await protect(chain, w.wallet, { cosigner: w.cosigner.publicKey(), backup: w.backup.publicKey(), asset: w.asset });
   report({ text: 'The wallet needs two of three keys now', hash });
-  w.signer = new Cosigner({
-    chain,
-    key: w.cosigner,
-    wallet: w.wallet.publicKey(),
-    asset: w.asset,
-    deposits: new StellarDeposits(other, { vault: w.vault.publicKey() }),
-    rulebook: w.rulebook,
-    report: watch,
-  });
+  w.signer = cosignerOf(chain, w, watch);
+}
+
+export const cosignerOf = (chain, { cosigner, wallet, asset, deposits, rulebook }, report) => new Cosigner({
+  chain, key: cosigner, wallet: wallet.publicKey(), asset, deposits, rulebook, report,
+});
+
+/** A protected bridge that pays out XLM. `deposits` reads the other chain. */
+export async function createXlmBridge(chain, deposits, report = () => {}, watch = () => {}) {
+  const [wallet, owner, guardian, cosigner] = await Promise.all(Array.from({ length: 4 }, () => chain.newAccount()));
+  const w = {
+    asset: Asset.native(), wallet, owner, guardian, cosigner, backup: Keypair.random(), deposits,
+  };
+  await turnOn(chain, undefined, w, report, watch);
+  return w;
+}
+
+/** A payment to an account that does not exist would fail after it was signed. */
+export async function mustExist(chain, address) {
+  try {
+    await chain.patiently(() => chain.horizon.loadAccount(address));
+  } catch (error) {
+    if (error.response?.status !== 404) throw error;
+    await chain.newAccount(Keypair.fromPublicKey(address));
+  }
 }
 
 /** Somebody sends money to the vault on the other chain, for a receiver here. */

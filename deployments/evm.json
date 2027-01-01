@@ -1,0 +1,8 @@
+{
+  "network": "base-sepolia",
+  "rpc": "https://sepolia.base.org",
+  "explorer": "https://sepolia.basescan.org",
+  "vault": null,
+  "weiPerStroop": "10000000",
+  "confirmations": 3
+}
