@@ -16,6 +16,8 @@ Drawbridge adds a second key. It only turns when a customer really paid in, the 
 
 **In your browser: [drawbridge-zeta-three.vercel.app](https://drawbridge-zeta-three.vercel.app).** No wallet, no sign-up.
 
+**Watch the demo: [92 seconds on YouTube](https://www.youtube.com/watch?v=xEdrKY0zV6c).**
+
 Or on your computer. Requires Node.js 22.12 or newer. No wallet, no Rust and no real money are needed.
 
 ```sh
