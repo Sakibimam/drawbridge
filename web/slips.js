@@ -10,7 +10,7 @@ function slip(title, { amount, who } = {}) {
 /** `verdict` is empty while the answer is still open. */
 export function slips(place, { paidIn, wantsOut, verdict, tone = '' }) {
   const pair = make('div', 'pair');
-  pair.append(slip('Paid in', paidIn), slip('Should go out', wantsOut));
+  pair.append(slip('Paid in', paidIn), slip('Asked for', wantsOut));
   const answer = make('p', `answer ${tone}`, verdict ?? 'Drawbridge compares the two…');
   place.replaceChildren(pair, answer);
   place.hidden = false;

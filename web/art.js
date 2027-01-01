@@ -156,6 +156,6 @@ export const stage = `<svg viewBox="0 0 640 290" aria-hidden="true">
   <g class="barrier"><path d="M352 262v-66" ${ink(10)}/><g class="arm"><path d="M352 204h-122" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M352 204h-122" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M344 204h-112" stroke="${RED}" stroke-width="10" stroke-dasharray="18 16"/></g></g>
   <g class="who-thief">${at(548, 262, thief('sly', '', thiefArm('M10-112q20 10 30-6', 42, -122)), -1.08)}</g>
   <g class="who-customer">${at(548, 262, ana(), -1.08)}</g>
-  ${name(92, 82, 'Bridge\'s wallet')}<g class="second">${name(290, 34, 'Drawbridge')}</g><g class="who-thief">${name(548, 38, 'You, the thief')}</g><g class="who-customer">${name(548, 38, 'Customer')}</g>
+  ${name(92, 82, 'Bridge\'s wallet')}<g class="second">${name(290, 34, 'Drawbridge')}</g><g class="who-thief">${name(548, 38, 'The thief')}</g><g class="who-customer">${name(548, 38, 'The customer')}</g>
   <g class="load"><g transform="translate(0 276) scale(1.25)">${bag('')}<text y="-12" text-anchor="middle" font-size="12.5" font-weight="800" fill="${INK}"></text></g></g>
 </svg>`;

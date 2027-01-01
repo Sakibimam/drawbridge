@@ -211,13 +211,13 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 #money .bad { background: var(--forged); color: #fff; }
 
 /* The bag moves from the wallet to whoever gets it. */
-.load { opacity: 0; transform: translateX(118px); }
-.load.moves { opacity: 1; transition: transform 1.5s cubic-bezier(0.35, 0, 0.3, 1), opacity 0.4s 0.9s; }
-.crossed .load { transform: translateX(462px); }
-.held .load { transform: translateX(190px); }
-.back .load { opacity: 0; transform: translateX(92px); }
-.barrier .arm { transform-origin: 352px 204px; transition: transform 0.7s; }
-.crossed .arm { transform: rotate(72deg); }
+#scene .load { opacity: 0; transform: translateX(118px); }
+#scene .load.moves { opacity: 1; transition: transform 1.5s cubic-bezier(0.35, 0, 0.3, 1), opacity 0.4s 0.9s; }
+#scene.crossed .load { transform: translateX(462px); }
+#scene.held .load { transform: translateX(190px); }
+#scene.back .load { opacity: 0; transform: translateX(92px); }
+#scene .barrier .arm { transform-origin: 352px 204px; transition: transform 0.7s; }
+#scene.crossed .barrier .arm { transform: rotate(72deg); }
 #stage:not(.fixed) :is(.second, .barrier, .two-locks), #stage.fixed .one-lock { display: none; }
 #scene:not(.customer) .who-customer, #scene.customer .who-thief { display: none; }
 
