@@ -44,7 +44,7 @@ h4 { font-size: 0.9375rem; font-weight: 600; }
 
 /* Things to press and to fill in */
 button, .button { display: inline-block; min-height: 2.5rem; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: 600 0.9375rem/1.4 var(--sans); text-align: center; text-decoration: none; cursor: pointer; }
-button:hover:enabled, .button:hover { background: #1e40af; }
+button:hover:enabled:not(.quiet, .plain), .button:hover { background: #1e40af; }
 button.quiet { border-color: #cbd5e1; background: var(--surface); color: var(--ink); }
 button.quiet:hover:enabled { background: #f1f5f9; }
 button.plain { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
@@ -58,7 +58,7 @@ form#ask, form#status { max-width: 40rem; margin-top: 1.25rem; }
 .examples { margin-top: 0.75rem; color: var(--muted); font-size: 0.9375rem; }
 #choices { list-style: none; padding: 0; }
 #choices button { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--ink); font-weight: 400; text-align: left; overflow-wrap: anywhere; }
-#choices button:hover:enabled { background: #f1f5f9; }
+#choices button:hover:enabled:hover { background: #f1f5f9; }
 #choices strong { font-weight: 600; }
 #choices small { color: var(--muted); font-family: var(--mono); }
 
@@ -99,6 +99,7 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 /* The console */
 #try { padding-block: 1.25rem; border-block: 1px solid var(--line); background: var(--surface); }
 .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 2rem; margin-bottom: 0.75rem; }
+.top .note { max-width: none; }
 #balances { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 #balances div { padding: 0.5rem 1rem; }
 #balances div + div { border-left: 1px solid var(--line); }
@@ -109,7 +110,7 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 #steps ol { display: flex; flex: 1; gap: 0.25rem; list-style: none; padding: 0; }
 #steps li { flex: 1 1 auto; }
 #steps li button { width: 100%; padding-inline: 0.5rem; border-color: transparent; background: none; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
-#steps li button:hover:enabled { background: #f1f5f9; }
+#steps li button:hover:enabled:hover { background: #f1f5f9; }
 #steps li b { font-family: var(--mono); font-weight: 600; }
 #steps li .done b { color: var(--accent); }
 #steps li [aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 600; }
@@ -170,8 +171,8 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 /* Who can mint a token */
 #coins p { margin-top: 0.75rem; max-width: 68ch; }
 #picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; }
-#picks button { border-color: #cbd5e1; background: var(--surface); color: var(--ink); }
-#picks [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+#picks button, #picks button:hover:enabled { border-color: #cbd5e1; background: var(--surface); color: var(--ink); }
+#picks button[aria-pressed='true']:enabled { border-color: var(--accent); color: var(--accent); }
 #coin-answer:not(:empty) { max-width: 46rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-left: 3px solid #94a3b8; border-radius: 8px; background: var(--surface); }
 #coin-answer p { margin-top: 0.25rem; }
 #coin-answer.open { border-left-color: var(--held); }

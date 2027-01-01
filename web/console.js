@@ -259,6 +259,8 @@ export function startConsole() {
         pipe.start();
       }
       const mine = here();
+      // On a phone the checks are below the form, so the page goes there.
+      if ($('#pipeline').getBoundingClientRect().top > innerHeight * 0.7) $('#told').scrollIntoView({ block: 'start' });
       if (!mine.made) tell('Your test bridge is still being made. Your payout goes out as soon as it is ready.');
       await mine.ready;
       if (here() !== mine) return;
@@ -286,6 +288,7 @@ export function startConsole() {
       Object.assign(last, { said: result.said, done: true, held: Boolean(result.held) });
       views.set(where, last);
       tell(result.said);
+      $('#play').hidden = true;
       if (result.held) as.value = 'owner';
       else if (view?.owner) { as.value = (where === 'base' ? BASE : STEPS[where]).form?.[0] ?? 'owner'; }
     } catch (error) {
@@ -390,6 +393,7 @@ export function startConsole() {
     playing = false;
     forget();
     complain();
+    map.guarded(false);
     showRaw();
     $('#play').hidden = true;
     $('#restart').textContent = 'Start again with a new bridge';
@@ -414,6 +418,7 @@ export function startConsole() {
   amount.addEventListener('input', () => complain());
   $('#again').append(link('Check your own bridge like a stranger would', './proof.html'), '.');
   source.value = 'futurenet';
+  map.guarded(false);
   choose(0);
   pipe.start();
 }
