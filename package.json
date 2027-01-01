@@ -41,6 +41,7 @@
     "audit": "node tools/audit.mjs",
     "extend": "node tools/extend.mjs",
     "replay": "node tools/replay.mjs",
+    "record:story": "node tools/record-story.mjs",
     "deploy:demo": "node tools/deploy-demo.mjs"
   },
   "dependencies": {

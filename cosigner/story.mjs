@@ -15,6 +15,17 @@ export const HONEST = LIMIT / 4n;
 export const LARGE = 5n * LIMIT;
 export const MIST = UNIT / 1_000n;
 
+/** How long the first blockchain may be silent before the page plays the recorded run. */
+export const PATIENCE = 15_000;
+
+/** The first blockchain gives no test money, so no payment can come in. */
+export class Silent extends Error {
+  constructor() {
+    super('Friendbot of Futurenet did not answer');
+    this.name = 'Silent';
+  }
+}
+
 /** Who can say yes or no. */
 export const BY = { network: 'Stellar network', rulebook: 'rulebook contract', cosigner: 'Drawbridge co-signer' };
 
@@ -28,10 +39,20 @@ export class Story {
 
   /** A bridge with one key and a full wallet. */
   async open() {
+    this.other.friendly = false;
+    this.since = Date.now();
     this.w = await createBridge(this.chain, this.other);
     await this.count();
     makeRules(this.chain, this.w).catch(() => {});
     return { left: units(this.w.left) };
+  }
+
+  /** Waits until friendbot of the first blockchain answered, or says that it did not. */
+  async farAnswers() {
+    while (!this.other.friendly) {
+      if (Date.now() - this.since >= PATIENCE) throw new Silent();
+      await new Promise((done) => { setTimeout(done, 200); });
+    }
   }
 
   /** Reads from the network who has how much. */
@@ -136,7 +157,7 @@ export class Story {
   async tinyDeposit() {
     const { other, w } = this;
     w.tiny ??= await makeDeposit(other, w, { to: w.thief.publicKey(), amount: MIST });
-    return { proofs: [this.paidIn('The thief', MIST, w.tiny)] };
+    return { said: `The ${units(MIST)} really came in.`, proofs: [this.paidIn('The thief', MIST, w.tiny)] };
   }
 
   tinyTheft() {
@@ -154,7 +175,7 @@ export class Story {
     const { other, w } = this;
     w[name] ??= { to: w.customer.publicKey(), amount: { honest: HONEST, large: LARGE }[name] };
     w[name].deposit ??= await makeDeposit(other, w, w[name]);
-    return { proofs: [this.paidIn('Ana', w[name].amount, w[name].deposit)] };
+    return { said: `Her ${units(w[name].amount)} coins came in.`, proofs: [this.paidIn('Ana', w[name].amount, w[name].deposit)] };
   }
 
   /** Pays, also if an earlier try got through and only its answer was lost. */

@@ -62,6 +62,8 @@ export class Chain {
     this.servers = this.network.rpc.map((url) => new rpc.Server(url));
     this.running = 0;
     this.waiting = [];
+    /** Whether friendbot gave test money since somebody set this to false. */
+    this.friendly = false;
     /** Nobody. It asks questions, so nobody can have given it a role. */
     this.reader = Keypair.random().publicKey();
     this.horizon = new Horizon.Server(this.network.horizon);
@@ -107,7 +109,7 @@ export class Chain {
       try {
         const url = `${this.network.friendbot}/?addr=${keypair.publicKey()}`;
         const answer = await fetch(url);
-        if (answer.ok) break;
+        if (answer.ok) { this.friendly = true; break; }
         if (attempt === 5) throw new Error(`Friendbot answered ${answer.status}`);
       } catch (error) {
         if (attempt === 5) throw error;

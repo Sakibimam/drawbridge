@@ -8,6 +8,7 @@ import { startCoins } from './coins.js';
 import { link, make, onPress } from './doors.js';
 import { readDrain, walletPage } from './drain.js';
 import { remember } from './mine.js';
+import { Recorded, recordedOn } from './recorded.js';
 import { proofPanel } from './proof-panel.js';
 import { PLACE, pause, theStage } from './stage.js';
 
@@ -33,37 +34,45 @@ function conclude({ said, left, proofs }) {
   proofs.forEach(proof);
 }
 
-/** `choices` are [label, action, quiet]. An action that fails can be pressed again. */
-function offer(...choices) {
-  const reuse = $('#act');
-  const list = choices.map(([label, action, quiet], i) => {
-    // The same button stays, or people with a keyboard would lose their place.
-    const button = i ? make('button') : reuse;
-    button.className = quiet ? 'quiet' : '';
-    button.textContent = label;
-    onPress(button, async () => {
-      const others = [...$('#buttons').children].filter((one) => one !== button);
-      others.forEach((one) => { one.disabled = true; });
-      $('#story').classList.add('busy');
-      const undo = stage.save();
-      try {
-        const next = await action();
-        if (next) queueMicrotask(() => offer(...next));
-      } catch (error) {
-        console.error(error);
-        undo();
-        stage.show('filling', false);
-        $('#told').replaceChildren(
-          'The test network did not answer, so this step is not finished. Press the button again in a moment, or ',
-          link('look at a recorded run', `./proof.html?bridge=${replay.with.rulebook}`), '.',
-        );
-      } finally {
-        $('#story').classList.remove('busy');
-        others.forEach((one) => { one.disabled = false; });
+/** An action that fails can be pressed again. */
+function choice([label, action, quiet], button = make('button')) {
+  button.className = quiet ? 'quiet' : '';
+  button.textContent = label;
+  onPress(button, async () => {
+    const others = [...$('#buttons').children].filter((one) => one !== button);
+    others.forEach((one) => { one.disabled = true; });
+    $('#story').classList.add('busy');
+    const undo = stage.save();
+    try {
+      const next = await action();
+      if (next) queueMicrotask(() => offer(...next));
+    } catch (error) {
+      console.error(error);
+      undo();
+      stage.show('filling', false);
+      if (error.name === 'Silent') {
+        const next = await playRecorded();
+        queueMicrotask(() => offer(...next));
+        return;
       }
-    });
-    return button;
+      tell('The test network did not answer, so this step is not finished. Press the button again in a moment, or watch a recorded run.');
+      if (!$('#play')) {
+        const play = choice(['Play the recorded run', playRecorded, true]);
+        play.id = 'play';
+        $('#buttons').append(play);
+      }
+    } finally {
+      $('#story').classList.remove('busy');
+      others.forEach((one) => { one.disabled = false; });
+    }
   });
+  return button;
+}
+
+/** `choices` are [label, action, quiet]. */
+function offer(...choices) {
+  // The first button stays, or people with a keyboard would lose their place.
+  const list = choices.map((one, i) => choice(one, i ? undefined : $('#act')));
   $('#buttons').replaceChildren(...list);
 }
 
@@ -72,10 +81,14 @@ function prepare() {
   if (!ready) {
     stage.show('filling');
     const story = new Story(chain, other);
-    const mine = story.open().then(({ left }) => {
+    const mine = Promise.all([story.open(), story.farAnswers()]).then(([{ left }]) => {
       if (ready === mine) stage.text('balance', left);
       return story;
-    }).catch((error) => { if (ready === mine) ready = undefined; throw error; })
+    }).catch((error) => {
+      // Silence stays the answer, so that the next press plays the recorded run at once.
+      if (ready === mine && error.name !== 'Silent') ready = undefined;
+      throw error;
+    })
       .finally(() => { if (ready === mine || !ready) stage.show('filling', false); });
     ready = mine;
   }
@@ -132,7 +145,7 @@ async function protectIt() {
   stage.say('guard', 'I add a second lock.');
   stage.show('locking');
   const result = await during(on);
-  remember(result.rulebook);
+  if (!run.recorded) remember(result.rulebook);
   stage.show('locking', false);
   stage.show('guarded');
   stage.say('guard', 'I only open it', 'if somebody paid in.');
@@ -187,7 +200,7 @@ async function payIn(name, amount) {
   const result = await during(paid, 1_200);
   stage.text('paid', units(amount));
   conclude(result);
-  await pause(900);
+  await pause(1_500);
 }
 
 /** The bag comes out of the bridge and gets to Leo. */
@@ -209,7 +222,7 @@ async function honest() {
   await handOver(HONEST, result.left);
   stage.say('leo', 'Thanks, Ana!');
   conclude(result);
-  $('#again').hidden = false;
+  $('#again').hidden = Boolean(run.recorded);
   return more();
 }
 
@@ -219,7 +232,8 @@ const more = () => {
   const left = [
     [`Thief pays in ${units(MIST)}`, tiny], ['Thief uses only the key', keyOnly], [`Ana sends ${units(LARGE)}`, large],
   ].filter(([, action]) => !tried.has(action)).map(([label, action]) => [label, action, true]);
-  return [...left, ['Start again', restart, true]];
+  // The recorded run has one order, and its numbers only fit that.
+  return [...(run.recorded ? left.slice(0, 1) : left), ['Start again', restart, true]];
 };
 const done = (action) => { tried.add(action); return more(); };
 
@@ -253,7 +267,8 @@ async function large() {
   const result = await look(run.ask());
   stage.say('guard', 'It is real, but very big.', 'I ask the owner first.');
   conclude(result);
-  return [['Yes, pay Leo', approve], ['No, stop it', cancel, true]];
+  const choices = [['Yes, pay Leo', approve], ['No, stop it', cancel, true]];
+  return run.recorded ? [choices[run.saidYes ? 1 : 0]] : choices;
 }
 
 async function approve() {
@@ -263,7 +278,8 @@ async function approve() {
   await handOver(LARGE, result.left);
   stage.say('leo', 'Thanks!');
   conclude(result);
-  return done(large);
+  // The recorded run shows the no as well.
+  return run.recorded ? more() : done(large);
 }
 
 async function cancel() {
@@ -284,15 +300,31 @@ async function resume() {
   return done(large);
 }
 
-async function restart() {
+function reset() {
   ready = undefined;
   run = undefined;
   tried.clear();
   forget();
   $('#again').hidden = true;
+  $('#recording').hidden = true;
   stage.begin();
   tell(opening);
+}
+
+async function restart() {
+  reset();
   wake();
+  return [first];
+}
+
+/** The same steps from deployments/story.json, from the start, so that nothing of it mixes with a live run. */
+async function playRecorded() {
+  reset();
+  ready = Promise.resolve(new Recorded());
+  stage.text('balance', (await (await ready).open()).left);
+  $('#recording').textContent = `This is a recording. Its transactions are real. We made them on ${recordedOn}.`;
+  $('#recording').hidden = false;
+  setTimeout(() => $('#act').click());
   return [first];
 }
 

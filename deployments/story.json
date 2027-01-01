@@ -1,0 +1,213 @@
+{
+  "ranAt": "2027-01-01T05:10:07.527Z",
+  "steps": {
+    "open": {
+      "left": "1,000,000"
+    },
+    "steal": {
+      "said": "500,000 coins are gone. Nobody checked if anyone had paid in.",
+      "left": "500,000",
+      "proofs": [
+        {
+          "step": "The thief takes 500,000 with one key",
+          "decidedBy": "Stellar network",
+          "reason": "Allowed. This wallet asks for one key, and the thief has it.",
+          "network": "testnet",
+          "tx": "0a82bbe37895746564398754b878b0019b3e8bacf5c64d907e12afa5d43ba8ce"
+        }
+      ]
+    },
+    "protect": {
+      "said": "Now one key is not enough. The second key belongs to Drawbridge.",
+      "rulebook": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW",
+      "proofs": [
+        {
+          "step": "The wallet gets its second key",
+          "decidedBy": "Stellar network",
+          "reason": "From now on this wallet needs two of its three keys.",
+          "network": "testnet",
+          "tx": "927d7192d1e83ca296cfc585d5d4cd2c1a422bc020d79f42811740d6640fff4b",
+          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6"
+        }
+      ]
+    },
+    "lie": {
+      "said": "Refused. The thief gets nothing.",
+      "left": "500,000",
+      "proofs": [
+        {
+          "step": "The thief claims that a customer paid in",
+          "decidedBy": "Drawbridge co-signer",
+          "reason": "Refused. There is no deposit behind this payout.",
+          "network": "testnet",
+          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
+          "balance": "500,000",
+          "note": "908b83c0ebec0215a645fb579d71c820cad785d1a4444e25ce5a1e77c30e0a7f"
+        }
+      ]
+    },
+    "deposit honest": {
+      "said": "Her 250 coins came in.",
+      "proofs": [
+        {
+          "step": "Ana pays in 250",
+          "decidedBy": "Stellar network",
+          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+          "network": "futurenet",
+          "tx": "aecea7104099b23e8b5110d55b3028e0483993d21b9764fba8cc5147fb76488b"
+        }
+      ]
+    },
+    "pay": {
+      "said": "Ana paid in 250, so Leo gets 250. That is all Drawbridge does: nothing paid in, nothing goes out.",
+      "left": "499,750",
+      "proofs": [
+        {
+          "step": "Leo gets 250",
+          "decidedBy": "Drawbridge co-signer",
+          "reason": "Signed. The payment that came in has the same receiver and the same amount.",
+          "network": "testnet",
+          "tx": "ca3f43d3e1a2adedd5b587b892df5666f8c217e0bc12868cbd0215099229c364"
+        }
+      ]
+    },
+    "tinyDeposit": {
+      "said": "The 0.001 really came in.",
+      "proofs": [
+        {
+          "step": "The thief pays in 0.001",
+          "decidedBy": "Stellar network",
+          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+          "network": "futurenet",
+          "tx": "5995db9bab78745cf7680b36c4500a028b7cf76807daca8d592ae1071253618e"
+        }
+      ]
+    },
+    "tinyTheft": {
+      "said": "Refused. What goes out has to be the same as what came in.",
+      "left": "499,750",
+      "proofs": [
+        {
+          "step": "The thief paid in 0.001 and wants everything",
+          "decidedBy": "Drawbridge co-signer",
+          "reason": "Refused. The deposit was for another amount.",
+          "network": "testnet",
+          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
+          "balance": "499,750",
+          "note": "4109b6b44a43f352a3bafe95f224a0088c2587640e37d43bce6b5b1068f5cac2"
+        }
+      ]
+    },
+    "keyOnly": {
+      "said": "Refused. Stellar itself says no, because the second key is missing.",
+      "left": "499,750",
+      "proofs": [
+        {
+          "step": "The thief uses only the key",
+          "decidedBy": "Stellar network",
+          "reason": "Refused. One signature is not enough for this wallet.",
+          "network": "testnet",
+          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
+          "balance": "499,750"
+        }
+      ]
+    },
+    "deposit large": {
+      "said": "Her 5,000 coins came in.",
+      "proofs": [
+        {
+          "step": "Ana pays in 5,000",
+          "decidedBy": "Stellar network",
+          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+          "network": "futurenet",
+          "tx": "e6cc926714f2fc467d7c8f79c307d6db2072f33d9717dbf762ee1e84dd880200"
+        }
+      ]
+    },
+    "ask": {
+      "said": "This bridge lets 1,000 coins out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
+      "proofs": [
+        {
+          "step": "5,000 for Leo has to wait",
+          "decidedBy": "rulebook contract",
+          "reason": "Held. It is more than the 1,000 that may leave in a day.",
+          "network": "testnet",
+          "account": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW"
+        }
+      ]
+    },
+    "approve": {
+      "said": "You said yes, so Leo has his coins.",
+      "left": "494,750",
+      "proofs": [
+        {
+          "step": "You say yes",
+          "decidedBy": "rulebook contract",
+          "reason": "Approved by the owner. The contract wrote it down.",
+          "network": "testnet",
+          "tx": "30421b8bc290fe27aa049602565e9b5f0f985f4380a4c85cee88e42a297c98c2"
+        },
+        {
+          "step": "Leo gets 5,000",
+          "decidedBy": "Drawbridge co-signer",
+          "reason": "Signed. The payment that came in has the same receiver and the same amount, and the owner said yes.",
+          "network": "testnet",
+          "tx": "cfbf07173c35f4e3281c710cdc0c48450651716874abdc84e12a78452f461df9"
+        }
+      ]
+    }
+  },
+  "stopped": {
+    "deposit large": {
+      "said": "Her 5,000 coins came in.",
+      "proofs": [
+        {
+          "step": "Ana pays in 5,000, the second time",
+          "decidedBy": "Stellar network",
+          "reason": "A payment on the first blockchain. Drawbridge looks for it there.",
+          "network": "futurenet",
+          "tx": "5ccbb90d275ddbf6350176a306039939e96bbb91244801dfc458277c69e4dc3a"
+        }
+      ]
+    },
+    "ask": {
+      "said": "This bridge lets 1,000 coins out in a day. More than that waits for its owner. You are the owner now: should Leo get 5,000?",
+      "proofs": [
+        {
+          "step": "5,000 for Leo has to wait, the second time",
+          "decidedBy": "rulebook contract",
+          "reason": "Held. It is more than the 1,000 that may leave in a day.",
+          "network": "testnet",
+          "account": "CDGN275SJSYUBTXY4U2WYISDOFEBW62OTCQPJPCFCEXTA63H4NDPGUOW"
+        }
+      ]
+    },
+    "cancel": {
+      "said": "This payment never goes out. All others wait too, until you open the bridge again.",
+      "left": "494,750",
+      "proofs": [
+        {
+          "step": "You say no",
+          "decidedBy": "rulebook contract",
+          "reason": "Cancelled, and all payouts are paused.",
+          "network": "testnet",
+          "tx": "f75113fcf841c6303cb00534bbb9b9f4a4d39a704fc0b4e445a67f8fa45fbb51",
+          "account": "GD6I2UDHALF7OJNCJXNKZEAN5LJJMG53PS7X5GTHGT4ARK67RPFQ3JJ6",
+          "balance": "494,750"
+        }
+      ]
+    },
+    "resume": {
+      "said": "The bridge is open again. The payment that you stopped stays stopped.",
+      "proofs": [
+        {
+          "step": "You open the bridge again",
+          "decidedBy": "rulebook contract",
+          "reason": "The owner ended the pause.",
+          "network": "testnet",
+          "tx": "cebfd9b1759fdf031109f776cce3ed5f6e5fa06be830b1c59ce79cf5ab7a023f"
+        }
+      ]
+    }
+  }
+}

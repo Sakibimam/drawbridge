@@ -204,6 +204,7 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 /* The demo: one picture, one sentence, one button */
 #try { margin-top: 5rem; padding-block: clamp(1.2rem, 5svh, 3rem) 3.2rem; background: var(--paper); text-align: center; }
 #try > .lead { margin: 0.5rem auto 0; }
+#recording { padding: 0.5rem 1rem 0.4rem; border-top: 3px solid var(--river); background: var(--barrier); font-weight: 700; line-height: 1.35; }
 #story { margin: 1.4rem auto 0; max-width: 76rem; border: 3px solid var(--river); background: #fff; }
 /* token.html has a #scene too, with another picture. */
 #story #scene { overflow: hidden; }
@@ -294,6 +295,10 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 button.quiet { background: #fff; }
 button.quiet:hover:enabled { background: var(--paper); }
 
+@media (min-width: 40.01rem) {
+  /* The banner needs some room, and the button has to stay on the screen. */
+  #story:has(#recording:not([hidden])) #scene svg { height: clamp(10rem, 100svh - 30rem, 34rem); }
+}
 @media (min-width: 48rem) {
   .sides { grid-template-columns: 1fr 1fr; }
   #proof dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
