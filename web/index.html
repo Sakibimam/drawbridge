@@ -3,59 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drawbridge: a second key for crypto bridges</title>
-<meta name="description" content="One stolen key can empty a crypto bridge. Drawbridge adds a second key that only turns when a customer really paid in. Try to steal the money yourself.">
-<meta name="theme-color" content="#d5e1e3">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f414b'/%3E%3Cpath d='M4 24h10M28 24h-6L12 7' stroke='%23f7c325' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<title>Drawbridge: a second lock for crypto bridges</title>
+<meta name="description" content="A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout, so one stolen key cannot empty the bridge.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%235b7fc7'/%3E%3Cg stroke='%231a2343' stroke-width='2.5'%3E%3Ccircle cx='10' cy='16' r='6' fill='%23fff'/%3E%3Ccircle cx='23' cy='16' r='6' fill='%23ffc52e'/%3E%3Cpath d='M10 14v5M23 14v5'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#how">How it works</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">Try it</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
 <main>
-  <section id="story" aria-label="Try it">
-    <div class="words">
-      <ol id="steps" aria-label="Steps" hidden></ol>
-      <div id="told" role="status">
-        <h1 id="title">Steal the key. Get nothing.</h1>
-        <p class="lead">A crypto bridge moves money from one blockchain to another. All that money sits in one wallet, and one stolen key can empty it.</p>
-        <p class="lead"><strong>Drawbridge adds a second key.</strong> It only turns when a customer really paid in.</p>
-      </div>
-      <div id="buttons"><button disabled id="act">Steal the money</button></div>
-      <p id="wait" role="status">Try it yourself in two minutes. It is test money, and you need no account.</p>
+  <header class="intro">
+    <h1>A second lock for crypto bridges, so one stolen key can't empty them</h1>
+    <div>
+      <p class="lead">A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout before it leaves: did a customer really pay this in? If nobody did, no coins go out.</p>
+      <p class="go"><a class="button" href="#try">See it stop a theft</a> <span>Two minutes, pretend coins, no account.</span></p>
     </div>
-    <div class="picture">
-      <div id="stage">
-        <div id="scene"></div>
-        <dl id="money" hidden>
-          <div><dt>Bridge has</dt><dd id="bridge-has">…</dd></div>
-          <div hidden><dt>Customer has</dt><dd id="customer-has">0</dd></div>
-          <div><dt>Thief has</dt><dd id="thief-has">…</dd></div>
-        </dl>
+  </header>
+
+  <section class="strip" aria-label="What Drawbridge does, in three pictures">
+    <figure>
+      <figcaption><strong>This is a bridge.</strong> Ana pays 250 coins in. The bridge pays 250 coins out to Leo, on another blockchain.</figcaption>
+      <!-- drawing: crossing -->
+    </figure>
+    <figure>
+      <figcaption><strong>This is the problem.</strong> The bridge keeps its coins in one wallet. A thief who gets the key can take them all.</figcaption>
+      <!-- drawing: robbed -->
+    </figure>
+    <figure>
+      <figcaption><strong>This is Drawbridge.</strong> It holds a second key and looks for the customer's payment. No payment in, no coins out.</figcaption>
+      <!-- drawing: stopped -->
+    </figure>
+  </section>
+
+  <section id="get">
+    <h2>What you get out of it</h2>
+    <div class="sides">
+      <div>
+        <h3>If you run a bridge</h3>
+        <ul>
+          <li>One stolen key is no longer enough to rob you.</li>
+          <li>Your coins stay in your own wallet. You add a key and hand nothing over.</li>
+          <li>Very large payouts wait until you say yes.</li>
+          <li>If Drawbridge is ever down, you can still pay with your spare key.</li>
+        </ul>
       </div>
-      <ul id="keys" hidden></ul>
-      <div id="slips" hidden></div>
-      <div id="today" hidden></div>
+      <div>
+        <h3>If you send coins through a bridge</h3>
+        <ul>
+          <li>A thief with one stolen key can't run off with the coins that should be paid to you.</li>
+          <li>You don't have to trust anybody's word. <a href="./proof.html">See for yourself</a> if every payout was allowed.</li>
+        </ul>
+        <p class="note">Drawbridge runs on Stellar's test networks today. No bridge uses it with real coins yet.</p>
+      </div>
     </div>
   </section>
 
-  <details id="record" hidden>
-    <summary>See every step on Stellar's public record</summary>
-    <ol></ol>
-  </details>
-
-  <section id="how">
-    <h2>How it works</h2>
-    <ol class="how">
-      <li><h3>A customer pays in</h3><p>They send money to the bridge on one blockchain and expect it on another.</p></li>
-      <li><h3>Drawbridge looks for itself</h3><p>The bridge asks for money to go out. Drawbridge does not take its word. It looks for the customer's payment on the first blockchain.</p></li>
-      <li><h3>Same person, same amount?</h3><p>Then the second key turns and the money goes out. If anything is different, it stays where it is.</p></li>
-    </ol>
+  <section id="try">
+    <h2>Try it: rob a bridge, then protect it</h2>
+    <p class="lead">We make a small bridge just for you, with pretend coins. You play everybody in the story, one after the other.</p>
+    <ol id="steps" aria-label="Who you play"></ol>
+    <div id="story">
+      <div class="words">
+        <div id="told" role="status">
+          <h3 class="said">This bridge holds 1,000,000 coins</h3>
+          <p>They are there to pay its customers. One key opens the wallet, and nothing else protects it.</p>
+        </div>
+        <p id="turn">You are the thief, and you have just stolen that key.</p>
+        <div id="buttons"><button disabled id="act">Steal 500,000 coins</button></div>
+        <p id="wait" role="status"></p>
+      </div>
+      <div class="picture">
+        <div id="stage">
+          <div id="scene"></div>
+          <dl id="money" hidden>
+            <div><dt>Bridge has</dt><dd id="bridge-has">…</dd></div>
+            <div hidden><dt>Customer got</dt><dd id="customer-has">0</dd></div>
+            <div><dt id="thief-label">Thief has</dt><dd id="thief-has">…</dd></div>
+            <div hidden><dt>Stolen since then</dt><dd id="stolen-since">0</dd></div>
+          </dl>
+        </div>
+        <ul id="keys" hidden></ul>
+        <div id="slips" hidden></div>
+        <div id="today" hidden></div>
+      </div>
+    </div>
+    <details id="record" hidden>
+      <summary>These are real transactions on test networks. See each of them</summary>
+      <ol></ol>
+    </details>
   </section>
 
   <section id="december">
-    <h2>In December it really happened</h2>
-    <p>On 17 December 2026 a bridge wallet on Stellar sent <strong><span id="drain-total">…</span> VELO</strong> away in <span id="drain-count">…</span> payments. The team behind VELO <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called them unauthorized</a>. That wallet had one key. <span id="drain-source"></span></p>
-    <p>We tried the same payments again with test money.</p>
+    <h2>A real bridge lost coins in December</h2>
+    <p>On 17 December 2026 a bridge wallet on Stellar sent away <strong><span id="drain-total">…</span> VELO</strong>, a kind of coin, in <span id="drain-count">…</span> payments. The team behind VELO <a href="https://cryptonews.net/news/security/33923834/" target="_blank" rel="noopener">called them unauthorized</a>. That wallet had one key. <span id="drain-source"></span></p>
+    <p>We sent the same payments again on a test network, with pretend coins, once without Drawbridge and once with it.</p>
     <dl id="drain">
       <div><dt>With one key</dt><dd><i class="all"></i><strong id="without"></strong> taken</dd></div>
       <div><dt>With Drawbridge</dt><dd><i class="none"></i><strong id="with"></strong> taken. <span id="refusals"></span></dd></div>
@@ -65,12 +106,16 @@
 
   <section id="questions">
     <h2>Questions</h2>
-    <details><summary>Does Drawbridge hold the money?</summary><p>No. The money stays in the bridge's own wallet. Drawbridge holds one of three keys, and a payment needs two. Alone it can do nothing.</p></details>
+    <div>
+    <details><summary>What is a blockchain, and why does it need a bridge?</summary><p>A blockchain is a network that keeps track of who owns which coins. There are many of them, and coins on one can't move to another by themselves. A bridge takes your coins on the first and pays you the same amount on the second.</p></details>
+    <details><summary>What is a key?</summary><p>A long secret number that works like a password for a wallet. Whoever knows it can send the coins away, and nobody can call them back.</p></details>
+    <details><summary>Does Drawbridge hold the coins?</summary><p>No. They stay in the bridge's own wallet. Drawbridge holds one of three keys, and a payment needs two. Alone it can do nothing.</p></details>
     <details><summary>What if Drawbridge breaks or disappears?</summary><p>The bridge keeps the third key in a safe place. With its own key and that one it can pay without us, and remove our key.</p></details>
     <details><summary>What if Drawbridge is hacked?</summary><p>The thief has one key and needs two. If a thief gets two of the three keys, the wallet is lost.</p></details>
     <details><summary>Why is there a daily limit?</summary><p>For everything that the other checks could miss. A very large payment waits until the owner says yes. Anybody the owner trusts can stop it.</p></details>
-    <details><summary>Is this demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The money has no value. We chose the amounts, and your browser makes the keys for you and plays all sides. A real bridge runs the same code on its own server.</p></details>
-    <details><summary>Can a bridge use it today?</summary><p>Not with real money. It finds payments on Stellar networks only, other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
+    <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The coins have no value. We chose the amounts, and your browser makes the keys for you and plays all sides. A real bridge runs the same code on its own server.</p></details>
+    <details><summary>Can a bridge use it today?</summary><p>Not with real coins. It finds payments on Stellar networks only, other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
+    </div>
   </section>
 </main>
 <footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Also from us: who can make more of a token?</a></footer>

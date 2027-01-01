@@ -8,11 +8,12 @@ import { stroops } from '../cosigner/policy.mjs';
 import { readWallet } from '../cosigner/wallet.mjs';
 import { Chain, UNIT, units } from '../tools/chain.mjs';
 import replay from '../deployments/replay.json';
+import { faces } from './art.js';
 import { link, make, onPress } from './doors.js';
 import { readDrain, walletPage } from './drain.js';
 import { remember } from './mine.js';
-import { scene } from './scene.js';
 import { slips } from './slips.js';
+import { theStage } from './stage.js';
 
 const $ = (query) => document.querySelector(query);
 const chain = new Chain('testnet');
@@ -22,12 +23,16 @@ const HAUL = FILLED / 2n;
 const HONEST = LIMIT / 4n;
 const LARGE = 5n * LIMIT;
 const MIST = UNIT / 1_000n;
-const STEPS = ['Steal', 'Protect', 'Steal again', 'Pay in'];
+/** Who you play in each step, and what you do. */
+const STEPS = [
+  ['thief', 'The thief', 'Rob the bridge'], ['owner', 'The owner', 'Add a second key'], ['thief', 'The thief', 'Rob it again'],
+  ['customer', 'A customer', 'Pay coins in'], ['owner', 'The owner', 'Decide on a large one'],
+];
 
 const start = $('#told').innerHTML;
-const invitation = $('#wait').textContent;
+const invitation = $('#turn').textContent;
 const stage = $('#stage');
-const move = scene($('#scene'));
+const move = theStage($('#scene'));
 let ready;
 let w;
 
@@ -36,23 +41,30 @@ const wait = (text) => {
   $('#wait').classList.toggle('busy', Boolean(text));
 };
 
-/** One title, one short text, one proof. */
-function tell(step, title, text, proof) {
-  const steps = $('#steps');
-  steps.hidden = false;
-  steps.replaceChildren(...STEPS.map((name, i) => {
-    const one = make('li', i < step ? 'done' : '', name);
-    if (i === step - 1) one.setAttribute('aria-current', 'step');
+/** Says who you are in the next step. After the last one, nobody. */
+function turn(step, text = '') {
+  $('#steps').replaceChildren(...STEPS.map(([face, who, what], i) => {
+    const one = make('li', i + 1 < step ? 'done' : '');
+    one.innerHTML = faces[face];
+    const words = make('span');
+    words.append(make('strong', '', who), ' ', what);
+    one.append(words);
+    if (i + 1 === step) one.setAttribute('aria-current', 'step');
     return one;
   }));
-  const parts = [make('h1', 'said', title), ...[text].flat().map((one) => make('p', 'lead', one))];
+  $('#turn').textContent = text;
+}
+
+/** What just happened: one title, one short text, one proof. */
+function tell(title, text, proof) {
+  const parts = [make('h3', 'said', title), make('p', '', text)];
   if (proof) {
     const line = make('p', 'proof');
     line.append(link(...proof));
     parts.push(line);
   }
   $('#told').replaceChildren(...parts);
-  if ($('#steps').getBoundingClientRect().top < 0) $('#steps').scrollIntoView({ behavior: 'smooth' });
+  if ($('#story').getBoundingClientRect().top < 0) $('#steps').scrollIntoView({ behavior: 'smooth' });
 }
 
 /** Adds one line to the list of transactions. */
@@ -77,7 +89,6 @@ function offer(...choices) {
       try {
         const next = await action();
         wait('');
-        if ($('#steps').hidden) $('#wait').textContent = invitation;
         if (next) queueMicrotask(() => offer(...next));
       } catch (error) {
         console.error(error);
@@ -113,24 +124,31 @@ async function count(bridge = w) {
   $('#bridge-has').textContent = units(left);
   $('#thief-has').textContent = units(stolen);
   $('#customer-has').textContent = units(paid);
-  $('#thief-has').parentElement.classList.toggle('bad', stolen > 0n);
+  // What was taken before the second key stays taken, so it is counted apart.
+  const since = bridge.takenBefore !== undefined;
+  $('#thief-label').textContent = since ? 'Stolen before Drawbridge' : 'Thief has';
+  $('#thief-has').parentElement.classList.toggle('bad', stolen > 0n && !since);
+  $('#stolen-since').parentElement.hidden = !since;
+  if (since) $('#stolen-since').textContent = units(stolen - bridge.takenBefore);
+  if (since) $('#thief-has').textContent = units(bridge.takenBefore);
   $('#customer-has').parentElement.hidden = !paid;
   $('#money').hidden = false;
   bridge.left = left;
+  bridge.stolen = stolen;
 }
 
 /** The keys that Stellar has for the wallet now, and how many it wants. */
 async function showKeys() {
   const { signers, thresholds } = await readWallet(chain, w.wallet.publicKey());
   const owners = [
-    [w.wallet, 'The bridge', 'stolen by you'], [w.cosigner, 'Drawbridge', 'turns if a customer paid in'], [w.backup, 'Spare key', 'locked away by the bridge'],
+    [w.wallet, 'The bridge\'s key', 'The thief has a copy'], [w.cosigner, 'Drawbridge\'s key', 'Turns if a customer paid in'], [w.backup, 'Spare key', 'Locked away by the bridge'],
   ];
   $('#keys').replaceChildren(...owners.filter(([key]) => signers.some((one) => one.key === key.publicKey() && one.weight)).map(([, name, text], i) => {
     const li = make('li', i ? '' : 'bad');
     li.innerHTML = '<svg viewBox="0 0 48 20" aria-hidden="true"><path d="M18 10h26M36 10v7M43 10v5"/><circle cx="10" cy="10" r="7"/></svg>';
     li.append(make('strong', '', name), make('span', '', text));
     return li;
-  }), make('li', 'needed', `Any payment needs ${thresholds.med_threshold} of these ${signers.filter((one) => one.weight).length} keys`));
+  }), make('li', 'needed', `A payment now needs ${thresholds.med_threshold} of these ${signers.filter((one) => one.weight).length} keys`));
   $('#keys').hidden = false;
 }
 
@@ -138,9 +156,9 @@ const thief = (amount) => ({ amount: units(amount), who: 'to the thief' });
 const customer = (amount, word) => ({ amount: units(amount), who: `${word} a customer` });
 
 async function steal() {
-  wait('Making a test bridge for you. This takes about 20 seconds.');
+  wait('Making your bridge. This takes about 20 seconds.');
   w = await prepare();
-  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody compares the two' });
+  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody checks' });
   wait('You sign one payment with the stolen key.');
   // Pressing again after a lost answer must not steal twice.
   w.theft ??= await writePayout(chain, w, { to: w.thief.publicKey(), amount: HAUL });
@@ -153,13 +171,14 @@ async function steal() {
   await count();
   const proof = chain.link(toHex(w.theft.hash()));
   record('The thief takes the money with one key', proof);
-  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody compared the two. Paid.', tone: 'bad' });
-  tell(1, `You just stole ${units(HAUL)} coins`, 'One stolen key was enough. Nobody asked if a customer had paid in.', ['See your theft on Stellar', proof]);
+  slips($('#slips'), { wantsOut: thief(HAUL), verdict: 'Nobody checked. Paid to the thief.', tone: 'bad' });
+  tell(`You just stole ${units(HAUL)} coins`, 'One key was enough. Nobody asked if a customer had paid that in.', ['See your theft on Stellar', proof]);
+  turn(2, 'Now you are the owner of the bridge. Make sure that this can\'t happen again.');
   return [['Add the second key', protectIt]];
 }
 
 async function protectIt() {
-  wait('Now you run the bridge. Adding the second key takes about 25 seconds.');
+  wait('Adding the second key. This takes about 25 seconds.');
   $('#slips').hidden = true;
   // The thief also tries what thieves do: a tiny real payment before a large theft.
   const tiny = w.tiny ?? makeDeposit(other, w, { to: w.thief.publicKey(), amount: MIST });
@@ -170,15 +189,20 @@ async function protectIt() {
   stage.classList.add('fixed');
   move();
   await count();
+  if (w.takenBefore === undefined) {
+    w.takenBefore = w.stolen;
+    await count();
+  }
   await showKeys();
   const proof = chain.link(w.protection);
   record('The wallet gets its second key', proof);
-  tell(2, 'Now it takes two keys', 'The bridge has one key and Drawbridge has the other. The money did not move. You still have the stolen key, so try again.', ['See the new keys on Stellar', proof]);
-  return [['Steal again', stealAgain]];
+  tell('Now one key is not enough', 'Drawbridge holds a second one. It turns only if a customer really paid in. The coins stayed in the bridge\'s own wallet.', ['See the new keys on Stellar', proof]);
+  turn(3, 'You are the thief again. You still have the stolen key, so try to take the rest.');
+  return [['Steal the rest', stealAgain]];
 }
 
 const WHY = {
-  'no-such-deposit': 'No such payment exists. Refused.',
+  'no-such-deposit': 'Drawbridge can\'t find that payment. Refused.',
   'wrong-amount': 'The amounts are different. Refused.',
 };
 
@@ -203,21 +227,23 @@ async function attempt({ amount, deposit, paidIn }) {
 
 async function stealAgain() {
   const amount = w.left;
-  const before = $('#thief-has').textContent;
+  const before = w.stolen;
   $('#keys').hidden = true;
-  move('waiting', units(amount), true);
-  wait('First try: only the stolen key.');
+  move();
+  move('waiting', units(amount), 'thief');
+  wait('First try: you use only the stolen key.');
   await attempt({ amount });
   move('held');
-  wait('Second try: you make up a customer payment.');
+  wait('Second try: you claim that a customer paid, and make up the payment.');
   await attempt({ amount, deposit: toHex(crypto.getRandomValues(new Uint8Array(32))) });
-  wait('Third try: you really pay in a tiny amount, and ask for everything.');
+  wait(`Third try: you really pay in ${units(MIST)}, and ask for everything.`);
   await attempt({ amount, deposit: w.tiny, paidIn: { amount: units(MIST), who: 'by the thief' } });
   await count();
-  if ($('#thief-has').textContent !== before) throw new Error('The thief has more than before');
+  if (w.stolen !== before) throw new Error('The thief has more than before');
   record('The tiny payment that did not help, on the other test network', other.link(w.tiny));
-  tell(3, 'Three tries, nothing stolen', 'The stolen key alone failed. A made-up payment failed. A tiny real payment failed too, because the amounts were different.');
-  return [['Pay in as a customer', honest]];
+  tell('You got nothing this time', `You tried the stolen key alone, a made-up payment, and a real one of ${units(MIST)}. All three were refused.`);
+  turn(4, `Now you are an honest customer with ${units(HONEST)} coins to send.`);
+  return [[`Pay in ${units(HONEST)} coins`, honest]];
 }
 
 async function order(name, amount) {
@@ -255,12 +281,13 @@ async function today() {
 
 async function honest() {
   move();
-  move('waiting', units(HONEST));
+  $('#today').hidden = true;
+  move('waiting', units(HONEST), 'customer');
   slips($('#slips'), { paidIn: customer(HONEST, 'by'), wantsOut: customer(HONEST, 'to') });
   $('#slips').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  wait(`A customer pays in ${units(HONEST)} on the other blockchain.`);
+  wait(`You pay in ${units(HONEST)} on the other blockchain.`);
   const one = await order('order', HONEST);
-  wait('Drawbridge looks for that payment.');
+  wait('Drawbridge looks for your payment there.');
   await finish(one);
   move('crossed');
   slips($('#slips'), {
@@ -270,13 +297,14 @@ async function honest() {
   const proof = await paidTx(one);
   record(`The customer pays in ${units(HONEST)} on the other test network`, other.link(one.deposit));
   record(`The customer gets ${units(HONEST)}`, proof);
-  tell(4, 'The customer got paid', `They paid in ${units(HONEST)}. Drawbridge found it, the amounts matched, and the second key turned. That is the whole idea: no payment in, no payment out.`, ['See the payment on Stellar', proof]);
-  return [['Try a very large payment', large], again];
+  tell('You got your coins', `You paid in ${units(HONEST)}. Drawbridge found that payment, the amounts matched, and the second key turned. Honest customers notice nothing.`, ['See the payment on Stellar', proof]);
+  turn(5, 'You are the owner again. What if somebody sends far more than usual?');
+  return [[`Let a customer pay in ${units(LARGE)}`, large], again];
 }
 
 async function large() {
   move();
-  move('waiting', units(LARGE));
+  move('waiting', units(LARGE), 'customer');
   slips($('#slips'), { paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to') });
   wait(`A customer pays in ${units(LARGE)} on the other blockchain.`);
   const one = await order('large', LARGE);
@@ -288,11 +316,12 @@ async function large() {
     paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'They match, but it is over the daily limit. Waiting.', tone: 'late',
   });
   record(`The customer pays in ${units(LARGE)} on the other test network`, other.link(one.deposit));
-  tell(5, 'This one waits for you', `A customer really paid in ${units(LARGE)}, but only ${units(limit)} may leave in a day. You own this bridge. What do you say?`);
+  tell('This one waits for you', `The customer really paid in ${units(LARGE)}, but you allow only ${units(limit)} a day. So Drawbridge asks you first.`);
+  turn(5, 'You are the owner. What do you say?');
   return [['Let it go', approve], ['Stop it', cancel, true]];
 }
 
-const mine = () => link('Check this bridge yourself', `./proof.html?bridge=${w.rulebook.contract}`);
+const mine = () => link('Check this bridge like a stranger would', `./proof.html?bridge=${w.rulebook.contract}`);
 const last = (...choices) => {
   const line = make('p', 'proof');
   line.append(mine());
@@ -312,7 +341,8 @@ async function approve() {
   await count();
   const proof = await paidTx(w.large);
   record(`The customer gets ${units(LARGE)}`, proof);
-  tell(5, 'You let it go', 'The customer has the money, and everybody can see that you said yes.', ['See the payment on Stellar', proof]);
+  turn(6);
+  tell('You let it go', 'The customer has the coins, and everybody can see that you said yes. That was the whole story.', ['See the payment on Stellar', proof]);
   return last();
 }
 
@@ -324,7 +354,8 @@ async function cancel() {
   slips($('#slips'), {
     paidIn: customer(LARGE, 'by'), wantsOut: customer(LARGE, 'to'), verdict: 'You said no. Stopped.', tone: 'no',
   });
-  tell(5, 'You stopped everything', 'This payment will never go out, and all others wait too, because a bad one rarely comes alone.');
+  turn(6);
+  tell('You stopped everything', 'This payment will never go out, and all others wait too, because a bad one rarely comes alone.');
   return last(['Open the bridge again', resume]);
 }
 
@@ -333,29 +364,36 @@ async function resume() {
   if (await w.rulebook.paused()) await w.rulebook.resume(w.owner);
   $('#slips').hidden = true;
   move();
-  tell(5, 'The bridge is open again', 'Customers get their money as before. The payment that you stopped stays stopped.');
+  tell('The bridge is open again', 'Customers get their coins as before. The payment that you stopped stays stopped.');
   return last();
 }
 
 async function restart() {
   ready = undefined;
   w = undefined;
-  for (const id of ['#slips', '#today', '#record', '#steps', '#keys', '#money']) $(id).hidden = true;
+  for (const id of ['#slips', '#today', '#record', '#keys', '#money']) $(id).hidden = true;
   $('#record ol').replaceChildren();
   $('#told').innerHTML = start;
   $('#customer-has').parentElement.hidden = true;
+  $('#stolen-since').parentElement.hidden = true;
   $('#thief-has').parentElement.classList.remove('bad');
+  $('#thief-label').textContent = 'Thief has';
   stage.classList.remove('fixed');
   tempt();
   wake();
-  return [['Steal the money', steal]];
+  return [first];
 }
 const again = ['Start again', restart, true];
 
-/** The first picture: money that is ready to leave. */
-const tempt = () => { move(); move('waiting', units(HAUL), true); };
+/** The start: money that is ready to leave. */
+const first = [`Steal ${units(HAUL)} coins`, steal];
+const tempt = () => {
+  move();
+  move('waiting', units(HAUL), 'thief');
+  turn(1, invitation);
+};
 tempt();
-offer(['Steal the money', steal]);
+offer(first);
 
 // What happened in December: read now, or from our copy if nobody answers.
 const day = new Date(replay.ranAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
@@ -373,6 +411,7 @@ const showDrain = (total, number, source) => {
   $('#drain-count').textContent = number;
   $('#drain-source').replaceChildren(source, ' ', link('See the wallet.', walletPage));
 };
+showDrain(replay.total, replay.payments, '');
 readDrain()
   .then(({ total, count: number }) => showDrain(units(total), number, 'These numbers were read from Stellar\'s public record just now.'))
   .catch(() => showDrain(replay.total, replay.payments, 'Stellar did not answer just now, so these numbers are our copy.'));
