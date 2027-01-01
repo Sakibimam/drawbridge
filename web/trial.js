@@ -6,12 +6,14 @@ import { explain, heldFor } from '../tools/holds.mjs';
 import { cancel, createTrial, held, repair, steal } from '../tools/trial.mjs';
 import demo from '../deployments/testnet.json';
 import { doors, link, make, onPress } from './doors.js';
+import { scene } from './scene.js';
 
 const chain = new Chain('testnet');
 const $ = (query) => document.querySelector(query);
 const stage = $('#stage');
 const button = $('#act');
 const list = $('#trial-doors');
+const move = scene($('#scene'));
 let world;
 let hold;
 /** What the thief had when the doors were closed. */
@@ -84,6 +86,7 @@ async function begin() {
   list.replaceChildren();
   $('#loot').textContent = '0 MYCOIN';
   stage.classList.remove('robbed', 'fixed');
+  move();
   say('Making the token. This takes about 20 seconds.');
   world = await createTrial(chain, demo.bridge, (text) => say(`${text}.`));
   say('Checking it, with the same checker as above.');
@@ -95,6 +98,8 @@ async function begin() {
 async function rob() {
   const again = Boolean(world.drawbridge);
   say(again ? 'Trying the same four thefts again.' : 'Trying four thefts, one for each door.');
+  move();
+  move('waiting', '1,000,000', true);
   try {
     await steal(chain, world, (name, result) => stamp(name, result));
   } finally {
@@ -102,10 +107,12 @@ async function rob() {
   }
   const loot = $('#loot').textContent;
   if (!again) {
+    move('crossed');
     stage.classList.add('robbed');
     say(`You printed ${loot} from nothing. Now you are the issuer. Close the doors.`);
     return ['Close the doors', close];
   }
+  move('held');
   const [first] = await heldFor(chain, world.drawbridge, world.thief.publicKey());
   hold = first.id;
   say(`Nothing was printed. The stolen key and the permission were refused, and nobody sells any more. The bridge's message was accepted, but ${explain(first, { code: 'MYCOIN' }).text}`);
@@ -124,6 +131,7 @@ async function close() {
   before = await held(chain, world);
   $('#loot-name').textContent = 'Printed since you closed the doors';
   await count();
+  move();
   say('Closed and checked again. The bridge still works, up to 1,000 a day. Now try the same thefts.');
   return ['Try the same thefts again', rob];
 }
@@ -135,6 +143,7 @@ async function stop() {
     world.cancelled = true;
     if (hash) receipt('Cancelled by a guardian, and the bridge is paused', hash);
   }
+  move('back');
   await show(await check(chain, world.asset.toString()));
   say('Cancelled. Those coins never existed, and the same call paused the bridge. Honest transfers that still arrive are held, not lost.');
   return ['Start again with a new token', begin];

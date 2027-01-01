@@ -5,81 +5,95 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drawbridge: a second lock for crypto bridges</title>
 <meta name="description" content="A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout, so one stolen key cannot empty the bridge.">
-<meta name="theme-color" content="#fafaf9">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4ed8'/%3E%3Cg stroke='%230f172a' stroke-width='2.5'%3E%3Ccircle cx='10' cy='16' r='6' fill='%23fff'/%3E%3Ccircle cx='23' cy='16' r='6' fill='%23fff'/%3E%3Cpath d='M10 14v5M23 14v5'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%235b7fc7'/%3E%3Cg stroke='%231a2343' stroke-width='2.5'%3E%3Ccircle cx='10' cy='16' r='6' fill='%23fff'/%3E%3Ccircle cx='23' cy='16' r='6' fill='%23ffc52e'/%3E%3Cpath d='M10 14v5M23 14v5'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">Try it</a> <a href="./proof.html">Check a bridge</a> <a href="#coins">Check a token</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<div class="first">
+<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">See it</a> <a href="./proof.html">Check a bridge</a> <a href="#coins">Check a coin</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<header class="intro">
+    <h1>A second lock for crypto bridges, so one stolen key can't empty them</h1>
+      <p class="lead">A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout before it leaves: did a customer really pay this in? If nobody did, no coins go out.</p>
+      <p class="go"><a class="button" href="#try">See it stop a theft</a> <span>Two minutes, pretend coins, no account.</span></p>
+</header>
+<div class="view"><!-- drawing: river --></div>
+</div>
 <main>
-  <section id="hero">
-    <h1>Steal the key. Get nothing.</h1>
-    <p class="lead">A crypto bridge takes coins on one blockchain and pays them out on another. Drawbridge holds a second key to its wallet, and signs only if the money really came in.</p>
-    <!-- drawing: schematic -->
-    <p class="go"><a class="button" href="#try">Try it</a> <span>Real transactions on test networks. No wallet, no account.</span></p>
+  <section id="pictures">
+    <h2>What it does, in three pictures</h2>
+    <div class="strip">
+    <figure>
+      <figcaption><strong>This is a bridge.</strong> Ana pays 250 coins in. The bridge pays 250 coins out to Leo, on another blockchain.</figcaption>
+      <!-- drawing: crossing -->
+    </figure>
+    <figure>
+      <figcaption><strong>This is the problem.</strong> The bridge keeps its coins in one wallet. A thief who gets the key can take them all.</figcaption>
+      <!-- drawing: robbed -->
+    </figure>
+    <figure>
+      <figcaption><strong>This is Drawbridge.</strong> It holds a second key and looks for the customer's payment. No payment in, no coins out.</figcaption>
+      <!-- drawing: stopped -->
+    </figure>
+    </div>
+  </section>
+
+  <section id="get">
+    <h2>What you get out of it</h2>
+    <div class="sides">
+      <div>
+        <h3>If you run a bridge</h3>
+        <ul>
+          <li>One stolen key is no longer enough to rob you.</li>
+          <li>Your coins stay in your own wallet. You add a key and hand nothing over.</li>
+          <li>Very large payouts wait until you say yes.</li>
+          <li>If Drawbridge is ever down, you can still pay with your spare key.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>If you send coins through a bridge</h3>
+        <ul>
+          <li>A thief with one stolen key can't run off with the coins that should be paid to you.</li>
+          <li>You don't have to trust anybody's word. <a href="./proof.html">See for yourself</a> if every payout was allowed.</li>
+        </ul>
+        <p class="note">Drawbridge runs on Stellar's test networks today. No bridge uses it with real coins yet.</p>
+      </div>
+    </div>
   </section>
 
   <section id="try">
-    <div class="top">
-      <h2>Your own test bridge</h2>
-      <p class="note">Everything here is a real transaction with pretend coins. No bridge uses Drawbridge with real coins yet.</p>
+    <h2>See it happen</h2>
+    <p class="lead">Press the button, and watch the bridge.</p>
+    <div id="story">
+      <div id="scene"></div>
+      <p id="recording" role="status" hidden></p>
+      <div id="panel">
+        <p id="told" role="status">This bridge's wallet is full of other people's coins. One key opens it, and a thief has just stolen that key.</p>
+        <div id="buttons"><button disabled id="act">Let the thief try</button></div>
+      </div>
     </div>
-    <!-- drawing: schematic -->
-    <dl id="balances">
-      <div><dt>Bridge wallet</dt><dd data-name="wallet">…</dd></div>
-      <div><dt>Thief</dt><dd data-name="thief">…</dd></div>
-      <div><dt data-label="leo">Leo</dt><dd data-name="leo">…</dd></div>
-      <div><dt>Keys needed</dt><dd data-name="keys">…</dd></div>
-      <div><dt>Ledger</dt><dd data-name="ledger">…</dd></div>
-    </dl>
-    <div id="steps">
-      <ol>
-        <li><button disabled type="button"><b>1</b> <span>Steal with one key</span></button></li>
-        <li><button disabled type="button"><b>2</b> <span>Add Drawbridge</span></button></li>
-        <li><button disabled type="button"><b>3</b> <span>Fake deposit</span></button></li>
-        <li><button disabled type="button"><b>4</b> <span>Tiny deposit</span></button></li>
-        <li><button disabled type="button"><b>5</b> <span>Honest deposit</span></button></li>
-        <li><button disabled type="button"><b>6</b> <span>Over the limit</span></button></li>
-      </ol>
-      <button disabled type="button" id="back" class="quiet">Back</button>
-      <button disabled type="button" id="next" class="quiet">Next</button>
-    </div>
-    <div class="console">
-      <form id="payout">
-        <div class="two">
-          <p><label for="as">You are</label><select disabled id="as"><option value="thief">The thief</option><option value="ana">Ana, a customer</option><option value="owner">The owner</option></select></p>
-          <p><label for="to">Pay to</label><select disabled id="to"><option value="thief">The thief</option><option value="leo">Leo</option></select></p>
-        </div>
-        <div class="two">
-          <p><label for="amount">Amount, in <span id="unit">coins</span></label><input disabled id="amount" inputmode="decimal" autocomplete="off" aria-describedby="wrong" value="500,000"></p>
-          <p><label for="deposit">Deposit</label><select disabled id="deposit"><option value="none">None</option></select></p>
-        </div>
-        <p><label for="source">Source for deposits</label><select disabled id="source"><option value="futurenet">Stellar Futurenet</option><option value="base">Base Sepolia</option></select></p>
-        <p id="wrong" role="alert"></p>
-        <div class="press">
-          <button disabled id="submit">Sign and submit payout</button>
-          <button disabled type="button" id="cancel" class="quiet" hidden>Cancel it</button>
-          <button disabled type="button" id="resume" class="quiet" hidden>Open the bridge again</button>
-        </div>
-        <p id="told" role="status">You are the thief, and you have the only key to this bridge. Submit the payout.</p>
-        <p class="extra">
-          <button disabled type="button" id="play" class="plain" hidden>Play the recorded run</button>
-          <button disabled type="button" id="restart" class="plain">Start again with a new bridge</button>
-        </p>
-      </form>
-      <div id="pipeline" class="pipeline"></div>
-    </div>
-    <details id="raw">
-      <summary>Raw data of this step</summary>
-      <h3>The transaction, before Drawbridge signs (XDR)</h3><pre tabindex="0" data-raw="transaction">Nothing yet</pre>
-      <h3>What the co-signer answered</h3><pre tabindex="0" data-raw="cosigner">Nothing yet</pre>
-      <h3>What the network answered</h3><pre tabindex="0" data-raw="network">Nothing yet</pre>
-    </details>
-    <details id="proof" class="proofs" hidden>
-      <summary>Every step so far, with links</summary>
-      <p class="note">Check them on a page that is not ours. <span id="again"></span></p>
+    <p id="again" hidden>Want to be sure that nothing else went out? </p>
+    <section id="proof" class="proofs" hidden>
+      <h3>Proof of each step</h3>
+      <p>These are real transactions on test networks. Check them on a page that is not ours.</p>
       <ol></ol>
-    </details>
+    </section>
+  </section>
+
+  <section id="evm">
+    <h2>Also from another blockchain</h2>
+    <p>In the story above, both sides are test networks of Stellar. Here the coins come in on Base Sepolia, a test network of a different kind. Drawbridge reads it itself, and pays out on Stellar.</p>
+    <p id="evm-made"></p>
+    <div id="evm-buttons">
+      <button disabled id="evm-pay">Check this deposit and pay it</button>
+      <button disabled id="evm-wrong" class="quiet">Claim a payment that went elsewhere</button>
+    </div>
+    <p id="evm-told" role="status"></p>
+    <ul id="evm-checks"></ul>
+    <section id="evm-proof" class="proofs" hidden>
+      <h3>Proof</h3>
+      <ol></ol>
+    </section>
   </section>
 
   <section id="december">
@@ -94,35 +108,40 @@
   </section>
 
   <section id="coins">
-    <h2>Who can mint this token?</h2>
-    <p>Some bridges do not pay from a wallet. They mint new tokens on arrival. So it matters who can mint a token, and how much. This reads it from Stellar's public record.</p>
-    <div id="picks">
-      <button disabled type="button" aria-pressed="false" data-coin="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>
-      <button disabled type="button" aria-pressed="false" data-coin="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>
-      <button disabled type="button" aria-pressed="false" data-coin="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button>
-      <button disabled type="button" aria-pressed="false" data-coin="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>
-      <a href="./token.html">Another token</a>
+    <div class="picture">
+      <!-- drawing: printing -->
     </div>
-    <div id="coin-answer" role="status"></div>
-    <p class="note">Drawbridge can guard minting too: a limit for each day, and the rest waits for the owner. <a href="./token.html#trial">Try it with a test token</a>.</p>
+    <div class="words">
+      <h2>Thieves have a second trick: they print new coins</h2>
+      <p>If a thief can make coins out of nothing, there are suddenly far more of them, and every other coin can lose its value. Yours too.</p>
+      <p>So we check that as well. <strong>Who can make more of a coin? Pick one:</strong></p>
+      <div id="picks">
+        <button disabled type="button" aria-pressed="false" data-coin="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>
+        <button disabled type="button" aria-pressed="false" data-coin="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>
+        <button disabled type="button" aria-pressed="false" data-coin="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button>
+        <button disabled type="button" aria-pressed="false" data-coin="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>
+        <a href="./token.html">Another coin</a>
+      </div>
+      <div id="coin-answer" role="status"></div>
+      <p>Some bridges make new coins instead of paying from a wallet. Drawbridge guards those too: only so many a day, and the rest waits for the owner. <a href="./token.html#trial">Print some yourself, then stop it</a>.</p>
+    </div>
   </section>
 
   <section id="questions">
     <h2>Questions</h2>
     <div>
     <details><summary>What is a blockchain, and why does it need a bridge?</summary><p>A blockchain is a network that keeps track of who owns which coins. There are many of them, and coins on one can't move to another by themselves. A bridge takes your coins on the first and pays you the same amount on the second.</p></details>
-    <details><summary>What does a bridge get out of it?</summary><p>One stolen key is no longer enough to rob it. The coins stay in its own wallet, very large payouts wait for the owner, and anybody can <a href="./proof.html">check that every payout was allowed</a>.</p></details>
     <details><summary>What is a key?</summary><p>A long secret number that works like a password for a wallet. Whoever knows it can send the coins away, and nobody can call them back.</p></details>
     <details><summary>Does Drawbridge hold the coins?</summary><p>No. They stay in the bridge's own wallet. Drawbridge holds one of three keys, and a payment needs two. Alone it can do nothing.</p></details>
     <details><summary>What if Drawbridge breaks or disappears?</summary><p>The bridge keeps the third key in a safe place. With its own key and that one it can pay without us, and remove our key.</p></details>
     <details><summary>What if Drawbridge is hacked?</summary><p>The thief has one key and needs two. If a thief gets two of the three keys, the wallet is lost.</p></details>
     <details><summary>Why is there a daily limit?</summary><p>For everything that the other checks could miss. A very large payment waits until the owner says yes. Anybody the owner trusts can stop it.</p></details>
-    <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar, or Base Sepolia as the source. The coins have no value. Your browser makes the keys and plays everybody. Ana, Leo and the thief are made up. A real bridge runs the same code on its own server.</p></details>
+    <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The coins have no value. We chose the amounts, and your browser makes the keys and plays everybody. Ana, Leo and the thief are made up. A real bridge runs the same code on its own server.</p></details>
     <details><summary>Can a bridge use it today?</summary><p>Not with real coins. It finds payments on Stellar and on Base, so far only on test networks. Other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
     </div>
   </section>
 </main>
-<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Check a token</a></footer>
+<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Check a coin</a></footer>
 <script type="module" src="./story.js"></script>
 </body>
 </html>

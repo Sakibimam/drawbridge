@@ -19,22 +19,16 @@ export const FILLED = 1_000_000n * UNIT;
 
 export const money = (amount) => `${amount / UNIT}.${String(amount % UNIT).padStart(7, '0')}`;
 
-/**
- * The bridge as it is today: one wallet, one key. `step` hears what is done, with
- * the hashes and accounts of it.
- */
-export async function createBridge(chain, other, report = () => {}, step = () => {}) {
+/** The bridge as it is today: one wallet, one key. */
+export async function createBridge(chain, other, report = () => {}) {
   const w = {};
   // The robbery does not need the other chain, so nobody waits for it here.
-  farSide(other, w).then(() => step('far', { accounts: [w.vault, w.depositor] })).catch(() => {});
+  farSide(other, w).catch(() => {});
   const accounts = await Promise.all(Array.from({ length: 7 }, () => chain.newAccount()));
   const [issuer, wallet, owner, guardian, cosigner, customer, thief] = accounts;
   const asset = new Asset('COIN', issuer.publicKey());
-  step('accounts', { accounts: [wallet, thief, customer] });
-  const lines = await Promise.all([wallet, customer, thief].map((one) => chain.send(one, Operation.changeTrust({ asset }))));
-  step('trustlines', { hashes: lines.map((one) => one.hash) });
+  await Promise.all([wallet, customer, thief].map((one) => chain.send(one, Operation.changeTrust({ asset }))));
   const { hash } = await chain.send(issuer, Operation.payment({ destination: wallet.publicKey(), asset, amount: money(FILLED) }));
-  step('issued', { hashes: [hash] });
   report({ text: 'The bridge has a wallet with 1,000,000 COIN and one key', hash });
   return Object.assign(w, {
     asset, issuer, wallet, owner, guardian, cosigner, customer, thief, backup: Keypair.random(),
@@ -78,7 +72,7 @@ export function makeRules(chain, w) {
 }
 
 /** Turns the protection on. The money stays where it is. */
-export async function turnOn(chain, other, w, report = () => {}, watch = () => {}, trace = undefined) {
+export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
   if (!w.deposits) {
     await farSide(other, w);
     w.deposits = new StellarDeposits(other, { vault: w.vault.publicKey() });
@@ -87,21 +81,20 @@ export async function turnOn(chain, other, w, report = () => {}, watch = () => {
   report({ text: 'The limits are public', contract: w.rulebook.contract });
   const { hash } = await protect(chain, w.wallet, { cosigner: w.cosigner.publicKey(), backup: w.backup.publicKey(), asset: w.asset });
   report({ text: 'The wallet needs two of three keys now', hash });
-  w.signer = cosignerOf(chain, w, watch, trace);
+  w.signer = cosignerOf(chain, w, watch);
 }
 
-export const cosignerOf = (chain, { cosigner, wallet, asset, deposits, rulebook }, report, trace) => new Cosigner({
-  chain, key: cosigner, wallet: wallet.publicKey(), asset, deposits, rulebook, report, trace,
+export const cosignerOf = (chain, { cosigner, wallet, asset, deposits, rulebook }, report) => new Cosigner({
+  chain, key: cosigner, wallet: wallet.publicKey(), asset, deposits, rulebook, report,
 });
 
 /** A protected bridge that pays out XLM. `deposits` reads the other chain. */
-export async function createXlmBridge(chain, deposits, report = () => {}, watch = () => {}, trace = undefined) {
+export async function createXlmBridge(chain, deposits, report = () => {}, watch = () => {}) {
   const [wallet, owner, guardian, cosigner] = await Promise.all(Array.from({ length: 4 }, () => chain.newAccount()));
   const w = {
     asset: Asset.native(), wallet, owner, guardian, cosigner, backup: Keypair.random(), deposits,
   };
-  report({ text: 'The bridge has a wallet with test XLM', account: wallet.publicKey() });
-  await turnOn(chain, undefined, w, report, watch, trace);
+  await turnOn(chain, undefined, w, report, watch);
   return w;
 }
 

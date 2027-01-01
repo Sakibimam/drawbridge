@@ -7,7 +7,7 @@ const say = (counts) => plainAnswer({ code: 'X', counts: { open: 0, capped: 0, d
 
 test('each kind of coin gets its own answer', () => {
   assert.deepEqual([{ open: 4 }, { capped: 1 }, { unknown: 2 }, {}].map((counts) => say(counts)[0]), ['open', 'capped', 'unknown', 'closed']);
-  assert.match(say({})[1], /^Nobody can mint/);
+  assert.match(say({})[1], /^No\. Nobody/);
 });
 
 test('ways that we cannot look into are always told', () => {
@@ -15,6 +15,6 @@ test('ways that we cannot look into are always told', () => {
 });
 
 test('a limit is only promised when everything was read', () => {
-  assert.match(say({ capped: 1, delayed: 1 })[1], /, with a limit or a wait/);
-  assert.doesNotMatch(say({ capped: 1, unknown: 1 })[1], /, with a limit or a wait/);
+  assert.match(say({ capped: 1, delayed: 1 })[1], /only with a limit/);
+  assert.doesNotMatch(say({ capped: 1, unknown: 1 })[1], /only with a limit/);
 });

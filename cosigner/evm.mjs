@@ -5,7 +5,6 @@
 // key of the receiver on Stellar, 32 bytes and nothing else.
 import { StrKey } from '@stellar/stellar-sdk';
 import { fromHex } from './bytes.mjs';
-import { tellServer } from './deposits.mjs';
 import { No } from './policy.mjs';
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -25,10 +24,6 @@ export class EvmDeposits {
 
   /** The deposit with this transaction hash, or a refusal. The hash has no 0x. */
   async find(hash) {
-    return tellServer(this.rpc, async () => ({ ...await this.look(hash), server: this.rpc }));
-  }
-
-  async look(hash) {
     if (!HASH.test(hash)) throw new No('no-such-deposit', 'This is no transaction hash');
     const id = `0x${hash}`;
     const [tx, receipt, head] = await Promise.all([
@@ -54,7 +49,6 @@ export class EvmDeposits {
       to: StrKey.encodeEd25519PublicKey(fromHex(data.slice(2))),
       amount: value / this.weiPerStroop,
       from: tx.from,
-      confirmations: Number(deep),
     };
   }
 

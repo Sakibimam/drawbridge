@@ -1,5 +1,16 @@
-// One row for each way to mint, with its state in a word. And small helpers for the page.
+// One row for each way to print. The little bridge shows its state: a flat road
+// lets everything through, a raised one lets nothing through.
 import { STATES } from '../tools/check.mjs';
+
+const picture = `<svg viewBox="0 0 72 44" aria-hidden="true">
+  <path class="water" d="M0 37h72v7H0z"/>
+  <path class="pier" d="M20 28h6v12h-6zM46 28h6v12h-6z"/>
+  <path class="road" d="M0 24h26v5H0zM46 24h26v5H46z"/>
+  <path class="road leaf" d="M25 24h22v5H25z"/>
+  <path class="arm" d="M19 24V11M19 13h19"/>
+  <g class="load"><path d="M28 13h13v9H28zM42 16h4l2 3v3h-6z"/><circle cx="32" cy="22.5" r="2"/><circle cx="44" cy="22.5" r="2"/></g>
+  <text x="36" y="20">?</text>
+</svg>`;
 
 export const make = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -36,6 +47,7 @@ export function link(text, href) {
 export function door({ id, state, name, text, share, who, next }, { chain, open } = {}) {
   const row = make('li', `door ${state}`);
   row.dataset.id = id;
+  row.innerHTML = picture;
   const words = make('div');
   const title = make('h3', '', name);
   title.append(' ', make('span', 'state', STATES[state]));
