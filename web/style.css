@@ -241,9 +241,17 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 .bubble path { fill: #fff; stroke: var(--river); stroke-width: 3.2; stroke-linejoin: round; }
 .bubble text { fill: var(--river); text-anchor: middle; }
 
-#record { margin-top: 1rem; }
-#record ol { display: inline-block; padding-left: 1.4rem; text-align: left; }
-#record li { margin-top: 0.3rem; }
+/* What happened, and where to check it */
+#proof { max-width: 76rem; margin: 2rem auto 0; text-align: left; }
+#proof h3 { font: 800 1.5rem/1.2 var(--title); }
+#proof > p { margin-top: 0.3rem; }
+#proof ol { list-style: none; margin-top: 1rem; padding: 0; border: 3px solid var(--river); background: #fff; }
+#proof li { padding: 0.9rem 1.1rem 0.8rem; }
+#proof li + li { border-top: 2px solid var(--river); }
+#proof h4 { font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
+#proof dl { display: grid; gap: 0.5rem 1.6rem; margin-top: 0.5rem; }
+#proof dt { font-size: 0.9375rem; color: var(--quiet); }
+#proof dd { margin: 0; line-height: 1.35; }
 
 #december > p { margin-top: 0.9rem; max-width: 66ch; }
 #drain { margin: 1.4rem 0 0.8rem; display: grid; gap: 1rem; }
@@ -288,6 +296,7 @@ button.quiet:hover:enabled { background: var(--paper); }
 
 @media (min-width: 48rem) {
   .sides { grid-template-columns: 1fr 1fr; }
+  #proof dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
 }
 @media (min-width: 60rem) {
   /* The cartoon gets a screen of its own. */
