@@ -243,16 +243,26 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 .bubble text { fill: var(--river); text-anchor: middle; }
 
 /* What happened, and where to check it */
-#proof { max-width: 76rem; margin: 2rem auto 0; text-align: left; }
-#proof h3 { font: 800 1.5rem/1.2 var(--title); }
-#proof > p { margin-top: 0.3rem; }
-#proof ol { list-style: none; margin-top: 1rem; padding: 0; border: 3px solid var(--river); background: #fff; }
-#proof li { padding: 0.9rem 1.1rem 0.8rem; }
-#proof li + li { border-top: 2px solid var(--river); }
-#proof h4 { font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
-#proof dl { display: grid; gap: 0.5rem 1.6rem; margin-top: 0.5rem; }
-#proof dt { font-size: 0.9375rem; color: var(--quiet); }
-#proof dd { margin: 0; line-height: 1.35; }
+.proofs { max-width: 76rem; margin: 2rem auto 0; text-align: left; }
+.proofs h3 { font: 800 1.5rem/1.2 var(--title); }
+.proofs > p { margin-top: 0.3rem; }
+.proofs ol { list-style: none; margin-top: 1rem; padding: 0; border: 3px solid var(--river); background: #fff; }
+.proofs li { padding: 0.9rem 1.1rem 0.8rem; }
+.proofs li + li { border-top: 2px solid var(--river); }
+.proofs h4 { font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
+.proofs dl { display: grid; gap: 0.5rem 1.6rem; margin-top: 0.5rem; }
+.proofs dt { font-size: 0.9375rem; color: var(--quiet); }
+.proofs dd { margin: 0; line-height: 1.35; }
+
+/* The same with a deposit from Base */
+#evm { margin-top: 5rem; scroll-margin-top: 1rem; }
+#evm > p { margin-top: 0.9rem; max-width: 66ch; }
+#evm-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
+#evm-buttons button { width: auto; margin: 0; }
+#evm #evm-told { min-height: 1.5em; font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+#evm-checks { list-style: none; margin-top: 0.6rem; padding: 0; }
+#evm-checks li { margin-top: 0.25rem; padding-left: 1.7rem; position: relative; overflow-wrap: anywhere; }
+#evm-checks li::before { content: '✓'; position: absolute; left: 0.2rem; color: var(--passed); font-weight: 800; }
 
 #december > p { margin-top: 0.9rem; max-width: 66ch; }
 #drain { margin: 1.4rem 0 0.8rem; display: grid; gap: 1rem; }
@@ -301,7 +311,7 @@ button.quiet:hover:enabled { background: var(--paper); }
 }
 @media (min-width: 48rem) {
   .sides { grid-template-columns: 1fr 1fr; }
-  #proof dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
+  .proofs dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
 }
 @media (min-width: 60rem) {
   /* The cartoon gets a screen of its own. */

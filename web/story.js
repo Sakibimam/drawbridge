@@ -5,6 +5,7 @@ import { stroops } from '../cosigner/policy.mjs';
 import { Chain, units } from '../tools/chain.mjs';
 import replay from '../deployments/replay.json';
 import { startCoins } from './coins.js';
+import { playRecordedLane, startLane } from './evm-lane.js';
 import { link, make, onPress } from './doors.js';
 import { readDrain, walletPage } from './drain.js';
 import { remember } from './mine.js';
@@ -324,6 +325,7 @@ async function playRecorded() {
   stage.text('balance', (await (await ready).open()).left);
   $('#recording').textContent = `This is a recording. Its transactions are real. We made them on ${recordedOn}.`;
   $('#recording').hidden = false;
+  playRecordedLane();
   setTimeout(() => $('#act').click());
   return [first];
 }
@@ -331,6 +333,7 @@ async function playRecorded() {
 const first = [$('#act').textContent, steal];
 offer(first);
 $('#again').append(link('Check your own bridge like a stranger would', './proof.html'), '.');
+startLane();
 startCoins();
 
 // What happened in December: read now, or from our copy if nobody answers.

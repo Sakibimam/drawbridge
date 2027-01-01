@@ -24,7 +24,9 @@ The limits are enforced by the co-signer, which follows the contract. The contra
 
 ### Known limitations
 
-- The reader for deposits trusts one Horizon server for each chain. A bridge that runs this for real should use its own.
+- The reader for deposits trusts one server for each chain: Horizon for Stellar, one RPC server for Base. A bridge that runs this for real should use its own.
+- On Base a deposit counts after three confirmations. That is quick, and it is not the finality of Ethereum.
+- The co-signer writes refusals on Stellar as notes, one at a time. Some are left out, so the notes are no complete list.
 - An approval by the owner lets a payout pass the limit at once. The deposit still has to be real.
 - The audit starts at the last time that the keys were set to two of three. Somebody with two keys could set them again and hide what was before. The ledger still shows it.
 - The rulebook's code is recognised by its hash. A contract could have been given false entries before it got that code. For your own wallet, create the rulebook with `npm run protect`.

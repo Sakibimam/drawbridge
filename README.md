@@ -116,7 +116,7 @@ POST /payouts  {"envelope": "<signed transaction>"}
 503  a check could not be finished, so nothing was signed
 ```
 
-A deposit is a payment to the bridge's vault with the receiver's public key as its memo. To read deposits from a chain of another kind, write a class with the same `find` as in [`cosigner/deposits.mjs`](cosigner/deposits.mjs).
+A deposit is a payment to the bridge's vault with the receiver's public key as its memo. To read deposits from a chain of another kind, write a class with the same `find` as in [`cosigner/deposits.mjs`](cosigner/deposits.mjs). [`cosigner/evm.mjs`](cosigner/evm.mjs) does that for Base.
 
 ## Bridges that print tokens
 
@@ -127,7 +127,8 @@ Axelar and LayerZero can mint tokens on Stellar instead of paying them out. For 
 | Component | Status |
 | --- | --- |
 | Co-signer, rulebook, setup and audit | Live on testnet, with deposits on Futurenet |
-| Deposits on chains that are not Stellar | **Not built.** Each needs its own reader |
+| Deposits on Base | Live on Base Sepolia, [one real deposit](https://sepolia.basescan.org/tx/0x5716cf61eabb9d04c543d571af4a49b5d54226e7a67f24b67bb5821f3e5ca9a9) [paid out on testnet](https://stellar.expert/explorer/testnet/tx/6e9ffa89eef23d89d76a1e1a4ec4f8b24a3de6cb4e7739ca5d1c95cb961bf5ca) at a fixed test rate |
+| Deposits on other chains | **Not built.** Each needs its own reader |
 | Limits for tokens that bridges print | Live on testnet, also with Axelar's testnet. LayerZero is **not tested live** |
 | Token checker | Live on mainnet, read-only |
 | External audit | **None.** The tools refuse to send to mainnet |
@@ -154,7 +155,7 @@ Contract work needs Rust 1.97 with the target `wasm32v1-none`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | 102 contract tests and 58 tests of the tools, the website and the co-signer |
+| `npm test` | 102 contract tests and 82 tests of the tools, the website and the co-signer |
 | `npm run test:cosigner` | Robs and protects a bridge between two test networks, about two minutes |
 | `npm run test:lost`, `npm run test:permission` | A payout that got lost, and a theft with an old spending permission |
 | `npm run test:server` | The commands above, with real files and a running server |

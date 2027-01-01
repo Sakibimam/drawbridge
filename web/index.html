@@ -73,9 +73,25 @@
       </div>
     </div>
     <p id="again" hidden>Want to be sure that nothing else went out? </p>
-    <section id="proof" hidden>
+    <section id="proof" class="proofs" hidden>
       <h3>Proof of each step</h3>
       <p>These are real transactions on test networks. Check them on a page that is not ours.</p>
+      <ol></ol>
+    </section>
+  </section>
+
+  <section id="evm">
+    <h2>Also from another blockchain</h2>
+    <p>In the story above, both sides are test networks of Stellar. Here the coins come in on Base Sepolia, a test network of a different kind. Drawbridge reads it itself, and pays out on Stellar.</p>
+    <p id="evm-made"></p>
+    <div id="evm-buttons">
+      <button disabled id="evm-pay">Check this deposit and pay it</button>
+      <button disabled id="evm-wrong" class="quiet">Claim a payment that went elsewhere</button>
+    </div>
+    <p id="evm-told" role="status"></p>
+    <ul id="evm-checks"></ul>
+    <section id="evm-proof" class="proofs" hidden>
+      <h3>Proof</h3>
       <ol></ol>
     </section>
   </section>
@@ -121,7 +137,7 @@
     <details><summary>What if Drawbridge is hacked?</summary><p>The thief has one key and needs two. If a thief gets two of the three keys, the wallet is lost.</p></details>
     <details><summary>Why is there a daily limit?</summary><p>For everything that the other checks could miss. A very large payment waits until the owner says yes. Anybody the owner trusts can stop it.</p></details>
     <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The coins have no value. We chose the amounts, and your browser makes the keys and plays everybody. Ana, Leo and the thief are made up. A real bridge runs the same code on its own server.</p></details>
-    <details><summary>Can a bridge use it today?</summary><p>Not with real coins. It finds payments on Stellar networks only, other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
+    <details><summary>Can a bridge use it today?</summary><p>Not with real coins. It finds payments on Stellar and on Base, so far only on test networks. Other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
     </div>
   </section>
 </main>
