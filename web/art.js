@@ -175,13 +175,13 @@ const mark = (name, colour, sign) => `<g class="mark ${name}"><path d="M466 200c
  * goes on past both sides, for screens that are wider than the 640 units.
  */
 export const stage = `<svg viewBox="0 0 640 404" role="img" aria-label="The river, the bridge with its wallet, and the people of the story">
-  <path d="M-900 0h2440v404H-900z" fill="#dcf0f9"/>
-  <path d="M-900 290c200-60 420-50 620-16s300 30 520-8 360-40 560-10 420 30 740-20v104H-900z" fill="#b5dbe9"/>
+  <path d="M-1300 0h3240v404H-1300z" fill="#dcf0f9"/>
+  <path d="M-1300 300c140 10 260 20 400-10 200-60 420-50 620-16s300 30 520-8 360-40 560-10 420 30 740-20q200-20 400 20v114H-1300z" fill="#b5dbe9"/>
   ${cloud(-190, 120, 0.9)}${cloud(820, 96, 1)}${cloud(-520, 70, 0.8)}${cloud(1130, 130, 0.8)}
-  <path d="M-900 372h2440v32H-900z" fill="#3f8fd2"/>
+  <path d="M-1300 372h3240v32H-1300z" fill="#3f8fd2"/>
   ${house(-330, 346, 62, 92, '#fff', RED, [[14, 74], [38, 74], [14, 40], [38, 40]])}${house(-250, 346, 50, 62, '#f7c8b8', INK, [[20, 44]])}${house(-160, 346, 58, 78, '#fff', '#3d5aa8', [[12, 60], [36, 60]])}
   ${house(760, 346, 54, 66, '#fff', '#3d5aa8', [[21, 48]])}${house(836, 346, 64, 98, '#bfe0d0', INK, [[14, 80], [40, 80], [14, 46], [40, 46]])}${house(930, 346, 52, 70, '#fff', RED, [[21, 50]])}
-  <path d="M-910 346c300-8 800-8 1066-4 12 18 10 42 16 72H-910z" fill="#7dbb5c" ${line}/><path d="M1550 346c-300-8-760-8-1016-4-12 18-10 42-16 72h1040z" fill="#e7b04a" ${line}/>
+  <path d="M-1310 346h400c300-8 800-8 1066-4 12 18 10 42 16 72H-1310z" fill="#7dbb5c" ${line}/><path d="M1950 346h-400c-300-8-760-8-1016-4-12 18-10 42-16 72h1432z" fill="#e7b04a" ${line}/>
   <path d="M196 352h24v62h-24zM506 352h20v62h-20z" fill="#8d97b8" ${line}/><path d="M140 340h410v17H140z" fill="${INK}" ${line}/>
   <g class="board"><path d="M22 340V150" ${ink(7)}/><path class="ring" d="M4 88h180v78H4z" fill="none" ${ink(16, YELLOW)}/><path d="M4 90l180-3 1 78-182 3z" fill="#fff" ${line}/>
     <text x="94" y="115" text-anchor="middle" font-size="21" font-weight="700" fill="${INK}">Paid in</text><text class="paid" x="94" y="150" text-anchor="middle" font-size="32" font-weight="800" fill="${INK}">nothing</text></g>

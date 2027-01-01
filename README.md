@@ -25,7 +25,7 @@ npm ci
 npm start
 ```
 
-The app opens at `http://localhost:5173`. Press the button and watch the bridge. Each press is one real transaction or more, on two test networks:
+The app opens at `http://localhost:5173`. Press the button and watch the bridge. Every payment that goes through is a real transaction on a test network:
 
 1. **The thief tries.** One stolen key takes 500,000 coins. Nobody checked if anyone had paid in.
 2. **Drawbridge comes.** The wallet gets a second key in one transaction. The coins do not move.
@@ -154,7 +154,7 @@ Contract work needs Rust 1.97 with the target `wasm32v1-none`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | 102 contract tests and 55 tests of the tools and the co-signer |
+| `npm test` | 102 contract tests and 58 tests of the tools, the website and the co-signer |
 | `npm run test:cosigner` | Robs and protects a bridge between two test networks, about two minutes |
 | `npm run test:lost`, `npm run test:permission` | A payout that got lost, and a theft with an old spending permission |
 | `npm run test:server` | The commands above, with real files and a running server |

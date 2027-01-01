@@ -62,7 +62,7 @@ function offer(...choices) {
         undo();
         stage.show('filling', false);
         $('#told').replaceChildren(
-          'The test network did not answer, so nothing happened yet. Press the button again in a moment, or ',
+          'The test network did not answer, so this step is not finished. Press the button again in a moment, or ',
           link('look at a recorded run', `./proof.html?bridge=${replay.with.rulebook}`), '.',
         );
       } finally {

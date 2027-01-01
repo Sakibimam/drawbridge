@@ -6,12 +6,15 @@ import { link, make, onPress } from './doors.js';
 const chain = new Chain('mainnet');
 let asked = 0;
 
-/** The answer in everyday words. `counts` says how many ways there are of each kind. */
+/** The answer in everyday words. It never promises more than the public record shows. */
 export function plainAnswer({ code, counts: { open, capped, delayed, unknown } }) {
   const ways = (n) => `${n} ${n === 1 ? 'way' : 'ways'}`;
-  if (open) return ['open', `Yes. Somebody can make as many new ${code} as they like.`, `We found ${ways(open)} to do it without any limit.`];
-  if (capped + delayed) return ['capped', `Somebody can make new ${code}, but not without a limit or a wait.`, `We found ${ways(capped + delayed)} to do it.`];
-  if (unknown) return ['unknown', `We can't tell if somebody can make new ${code}.`, `We found ${ways(unknown)} that we can't look into.`];
+  const known = open + capped + delayed;
+  const more = unknown ? `, and ${unknown} more that we can't look into` : '';
+  if (open) return ['open', `Yes. We found no limit on making new ${code}.`, `There ${open === 1 ? 'is' : 'are'} ${ways(open)} to do it without a limit${more}.`];
+  if (known && unknown) return ['capped', `Yes, new ${code} can be made. We can't tell if there is always a limit.`, `There ${known === 1 ? 'is' : 'are'} ${ways(known)} with a limit or a wait${more}.`];
+  if (known) return ['capped', `Yes, new ${code} can be made, but only with a limit or a wait.`, `There ${known === 1 ? 'is' : 'are'} ${ways(known)} to do it.`];
+  if (unknown) return ['unknown', `We can't tell if new ${code} can be made.`, `There ${unknown === 1 ? 'is' : 'are'} ${ways(unknown)} that we can't look into.`];
   return ['closed', `No. Nobody can make new ${code}.`, 'Every way to do it is closed.'];
 }
 
@@ -30,7 +33,7 @@ async function ask(place, name, asset) {
     text.append(more, '.');
     place.className = state;
     place.replaceChildren(make('h3', '', answer), text);
-    if (state !== 'closed') place.append(make('p', 'note', 'That does not mean that something is wrong. Many coins work like this on purpose. It shows whose keys a thief would need.'));
+    if (state !== 'closed') place.append(make('p', 'note', 'That does not mean that something is wrong. Many coins work like this on purpose, and for some of them several keys are needed together.'));
   } catch (error) {
     if (mine !== asked) return;
     console.error(error);

@@ -4,8 +4,8 @@ import { stage } from './art.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-/** Where each of them stands. Outside is far enough for a wide screen. */
-export const PLACE = { ana: 62, guard: 432, leo: 584, thief: 584, door: 404, left: -760, right: 1400 };
+/** Where each of them stands. Left and right are far outside of any screen. */
+export const PLACE = { ana: 62, guard: 432, leo: 584, thief: 584, door: 404, left: -5000, right: 5000 };
 
 export const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
@@ -19,20 +19,29 @@ export function theStage(place) {
     at[name] = { x, facing: facing ?? at[name]?.facing };
   };
 
+  /** Just outside of what this screen shows, in the units of the drawing. */
+  function edges() {
+    const { left, right } = place.getBoundingClientRect();
+    const { a, e } = place.querySelector('svg').getScreenCTM();
+    return [(left - e) / a - 90, (right - e) / a + 90];
+  }
+
   /** Goes there and stops. `speed` is units in a second. */
   async function go(name, x, { speed = 230, back = false } = {}) {
     const from = at[name].x;
     if (from === x) return;
-    // Nobody waits while somebody walks through the part that no screen shows.
-    const start = Math.max(-260, Math.min(900, from));
-    const end = Math.max(-260, Math.min(900, x));
+    // Nobody waits while somebody walks through the part that this screen does not show.
+    const [first, last] = edges();
+    const start = Math.max(first, Math.min(last, from));
+    const end = Math.max(first, Math.min(last, x));
+    const pace = speed * Math.max(1, (last - first) / 1160);
     const facing = (end > start) === !back ? 1 : -1;
     put(name, x, name === 'purse' ? undefined : facing);
     if (still.matches) return;
     find(name).classList.add('walks');
     const walk = find(name).animate(
       [{ transform: `translateX(${start}px)` }, { transform: `translateX(${end}px)` }],
-      { duration: (Math.abs(end - start) / speed) * 1000, easing: name === 'purse' ? 'ease-in-out' : 'linear' },
+      { duration: (Math.abs(end - start) / pace) * 1000, easing: name === 'purse' ? 'ease-in-out' : 'linear' },
     );
     await walk.finished.catch(() => {});
     find(name).classList.remove('walks');
