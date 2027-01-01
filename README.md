@@ -25,15 +25,18 @@ npm ci
 npm start
 ```
 
-The app opens at `http://localhost:5173`. In about two minutes, with real transactions on two test networks:
+The app opens at `http://localhost:5173`. Press the button and watch the bridge. Each press is one real transaction or more, on two test networks:
 
-1. **You are the thief.** One stolen key takes 500,000 coins in one payment.
-2. **You are the owner of the bridge.** You add the second key with one transaction. The coins do not move.
-3. **You are the thief again.** The stolen key alone, a made-up customer payment and a tiny real one are all refused.
-4. **You are a customer.** An honest payment on one network is paid out on the other.
-5. **You are the owner.** A very large payment is real, but over the daily limit. It waits until you let it go or stop it.
+1. **The thief tries.** One stolen key takes 500,000 coins. Nobody checked if anyone had paid in.
+2. **Drawbridge comes.** The wallet gets a second key in one transaction. The coins do not move.
+3. **The thief tries again**, and claims that a customer paid. Drawbridge finds no such payment and refuses.
+4. **Ana pays in 250.** Drawbridge finds her payment, and Leo gets 250 on the other network.
 
-Balances, keys, limits and answers on the page are read from the networks. The amounts of the demo are set in [`cosigner/demo.mjs`](cosigner/demo.mjs) and [`web/story.js`](web/story.js). The browser makes test keys and plays all sides.
+Then there is more to try: a thief who really pays in 0.001, a thief who uses only the key, and a payment over the daily limit that waits for your yes or no.
+
+Balances and answers on the page are read from the networks. The amounts of the demo are set in [`cosigner/demo.mjs`](cosigner/demo.mjs) and [`web/story.js`](web/story.js). The browser makes test keys and plays all sides.
+
+Further down, pick a coin and see who can make more of it. That part reads Stellar's main network.
 
 ### Put it online
 
