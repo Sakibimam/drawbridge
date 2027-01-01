@@ -56,10 +56,9 @@ export async function writePayout(chain, w, { to, amount, deposit, life = 90 }) 
   return tx;
 }
 
-/** Turns the protection on. The money stays where it is. */
-export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
-  await farSide(other, w);
-  w.rulebook ??= await Rulebook.deploy(chain, w.owner, {
+/** Puts the public rules on Stellar. The page does it early, so nobody has to wait for it. */
+export function makeRules(chain, w) {
+  w.rules ??= Rulebook.deploy(chain, w.owner, {
     wallet: w.wallet.publicKey(),
     token: w.asset.contractId(chain.network.passphrase),
     owner: w.owner.publicKey(),
@@ -68,7 +67,14 @@ export async function turnOn(chain, other, w, report = () => {}, watch = () => {
     window: 24 * HOUR,
     wait: HOUR,
     limit: LIMIT,
-  });
+  }).catch((error) => { w.rules = undefined; throw error; });
+  return w.rules;
+}
+
+/** Turns the protection on. The money stays where it is. */
+export async function turnOn(chain, other, w, report = () => {}, watch = () => {}) {
+  await farSide(other, w);
+  w.rulebook ??= await makeRules(chain, w);
   report({ text: 'The limits are public', contract: w.rulebook.contract });
   const { hash } = await protect(chain, w.wallet, { cosigner: w.cosigner.publicKey(), backup: w.backup.publicKey(), asset: w.asset });
   report({ text: 'The wallet needs two of three keys now', hash });

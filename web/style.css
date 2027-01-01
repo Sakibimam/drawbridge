@@ -194,83 +194,54 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 
 #december, #questions { margin-top: 5rem; }
 #get { margin-top: 1rem; }
-#get, #try, #december, #questions { scroll-margin-top: 1rem; }
+#get, #december, #questions { scroll-margin-top: 1rem; }
 .sides { display: grid; gap: 2rem 3.5rem; margin-top: 1.4rem; }
 .sides h3 { font-size: 1.375rem; }
 .sides ul { margin-top: 0.7rem; padding-left: 1.2rem; }
 .sides li { margin-top: 0.5rem; max-width: 50ch; }
 .sides li::marker { color: var(--passed); font-weight: 800; }
 
-/* The demo: who you play, words and buttons on one side, the picture on the other */
-#try { margin-top: 5rem; padding-block: 3.2rem 3.4rem; background: var(--paper); }
-#try > .lead { margin-top: 0.7rem; max-width: 60ch; }
-#steps { display: grid; gap: 0.5rem; margin-top: 1.6rem; padding: 0; list-style: none; scroll-margin-top: 1rem; }
-#steps li { display: grid; grid-template-columns: 3.4rem 1fr; align-items: center; gap: 0.8rem; line-height: 1.25; color: var(--quiet); }
-#steps svg { display: block; width: 100%; border: 3px solid var(--river); }
-#steps li:not([aria-current]) svg { opacity: 0.45; }
-#steps strong { display: inline-block; width: 100%; }
-#steps [aria-current] { color: var(--river); }
-#steps .done span { text-decoration: line-through; text-decoration-thickness: 2px; }
-#story { display: grid; gap: 1.6rem; margin-top: 1.6rem; }
-.said { font: 800 clamp(1.5rem, 3.4vw, 2.1rem)/1.15 var(--title); letter-spacing: -0.01em; text-wrap: balance; }
-#told p { margin-top: 0.6rem; max-width: 44ch; }
-.proof { font-weight: 600; }
-#turn { margin-top: 1.5rem; max-width: 40ch; font-weight: 700; line-height: 1.35; }
-#turn:empty { display: none; }
-#buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; max-width: 30rem; }
-#buttons button { flex: 1 1 12rem; width: auto; margin: 0; }
-#buttons button:disabled { opacity: 0.5; cursor: default; }
-#wait { min-height: 3.2em; margin-top: 0.7rem; max-width: 46ch; line-height: 1.4; }
-#wait:empty { display: none; }
-#wait.busy { font-weight: 700; }
-#wait.busy::after { content: ''; display: block; height: 8px; margin-top: 0.5rem; max-width: 30rem; background: repeating-linear-gradient(115deg, var(--river) 0 12px, var(--barrier) 12px 24px); background-size: 200% 100%; animation: belt 14s linear infinite; }
-@keyframes belt { to { background-position: -200% 0; } }
+/* The demo: one picture, one sentence, one button */
+#try { margin-top: 5rem; padding-block: 3rem 3.2rem; background: var(--paper); text-align: center; }
+#try > .lead { margin: 0.5rem auto 0; }
+#story { margin: 1.4rem auto 0; max-width: 76rem; border: 3px solid var(--river); background: #fff; }
+#scene { overflow: hidden; }
+#scene svg { display: block; width: 100%; height: clamp(14rem, 54svh, 34rem); overflow: visible; }
+#panel { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.2rem 1.2rem 1.4rem; border-top: 3px solid var(--river); }
+#told { display: grid; align-content: center; min-height: 2.6em; max-width: 46ch; font-size: clamp(1.1875rem, 2.2vw, 1.5rem); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+#told:has(a) { display: block; }
+#buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+#buttons button { width: auto; min-width: 16rem; margin: 0; }
+.busy #buttons button { opacity: 0.55; }
+#again { margin-top: 1rem; }
 
-.picture { min-width: 0; }
-.picture #stage { margin: 0; max-width: none; }
-.picture #scene svg { margin: 0; }
-#money { display: flex; border-top: 3px solid var(--river); background: #fff; }
-#money > div { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 0.55rem 0.9rem 0.4rem; line-height: 1.25; }
-#money > div + div { border-left: 3px solid var(--river); }
-#money dd { margin: 0; font-size: clamp(1.15rem, 4.6vw, 1.6rem); font-weight: 800; font-variant-numeric: tabular-nums; }
-#money .bad { background: var(--forged); color: #fff; }
+/* What moves in it. The places are set by stage.js. */
+.walks .bob { animation: bob 0.32s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-5px); } }
+.purse, .wide-open, .shut-two, .rail, .mark, .drops, .look, .ring, #scene .caught { visibility: hidden; }
+.has-bag .purse, .opened .wide-open, .guarded .shut-two, .guarded .rail, .refused .no, .paid-out .yes, .filling .drops, .looking .look, .looking .ring, .scared .caught { visibility: visible !important; }
+.opened .shut-one, .guarded .shut-one, .scared .sly { visibility: hidden; }
+.picking .shut-one, .locking .shut-one { transform-origin: 270px 339px; animation: shake 0.22s linear infinite alternate; }
+@keyframes shake { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.drops path { animation: drop 1s ease-in infinite; }
+@keyframes drop { from { transform: translateY(-50px); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(70px); opacity: 0; } }
+.looking .look { animation: march 0.5s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -16; } }
+.looking .ring { animation: ring 0.6s ease-in-out infinite alternate; }
+@keyframes ring { from { opacity: 0.25; } }
+.boom2 { transform-origin: 500px 288px; transition: transform 0.7s; }
+.paid-out .boom2 { transform: rotate(76deg); }
+.mark { transform-origin: 493px 200px; }
+.refused .no, .paid-out .yes { animation: stamp 0.35s ease-out; }
+@keyframes stamp { from { transform: scale(2.2); opacity: 0; } }
+.tag { font-size: 19px; font-weight: 800; text-anchor: middle; fill: var(--river); }
+.guard .tag { fill: #fff; }
+.bubble { font-size: 21px; font-weight: 700; }
+.bubble path { fill: #fff; stroke: var(--river); stroke-width: 3.2; stroke-linejoin: round; }
+.bubble text { fill: var(--river); text-anchor: middle; }
 
-/* The bag moves from the wallet to whoever gets it. */
-#scene .load { opacity: 0; transform: translateX(118px); }
-#scene .load.moves { opacity: 1; transition: transform 1.5s cubic-bezier(0.35, 0, 0.3, 1), opacity 0.4s 0.9s; }
-#scene.crossed .load { transform: translateX(462px); }
-#scene.held .load { transform: translateX(190px); }
-#scene.back .load { opacity: 0; transform: translateX(92px); }
-#scene .barrier .arm { transform-origin: 352px 204px; transition: transform 0.7s; }
-#scene.crossed .barrier .arm { transform: rotate(72deg); }
-#stage:not(.fixed) :is(.second, .barrier, .two-locks), #stage.fixed .one-lock { display: none; }
-#scene:not(.customer) .who-customer, #scene.customer .who-thief { display: none; }
-
-/* Two slips next to each other, as Drawbridge compares them */
-.pair { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.8rem; border: 3px solid var(--river); background: #fff; }
-.slip { padding: 0.7rem 0.9rem 0.6rem; line-height: 1.3; }
-.slip + .slip { border-left: 3px dashed var(--river); }
-.slip .kind { font-weight: 600; }
-.slip .amount { font-size: clamp(1.35rem, 6vw, 1.9rem); font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.slip.empty { color: var(--quiet); }
-#slips { scroll-margin: 1rem; }
-#slips .answer { padding: 0.6rem 0.9rem 0.45rem; border: 3px solid var(--river); border-top: 0; font-weight: 800; font-size: 1.125rem; background: #fff; }
-#slips .bad { background: var(--forged); color: #fff; }
-#slips .good { background: var(--passed); color: #fff; }
-#slips .late { background: var(--barrier); }
-#slips .no { background: var(--river); color: #fff; }
-#keys { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0.8rem; padding: 0; list-style: none; line-height: 1.25; border: 3px solid var(--river); background: #fff; }
-#keys li { padding: 0.8rem 0.9rem 0.7rem; }
-#keys li:nth-child(2) { background: var(--barrier); }
-#keys svg { display: block; width: 4.2rem; margin-bottom: 0.5rem; fill: none; stroke: var(--river); stroke-width: 4; }
-#keys .bad svg { stroke: var(--forged); }
-#keys strong, #keys span { display: block; }
-#keys .needed { grid-column: 1 / -1; background: var(--river); color: #fff; font-weight: 800; font-size: 1.125rem; padding-block: 0.6rem 0.45rem; }
-#today { margin-top: 0.8rem; font-weight: 600; }
-#today .bar { margin-top: 0.3rem; background: #fff; }
-#today .bar span { background: var(--river); }
-#record { margin-top: 1.4rem; }
-#record ol { padding-left: 1.4rem; }
+#record { margin-top: 1rem; }
+#record ol { display: inline-block; padding-left: 1.4rem; text-align: left; }
 #record li { margin-top: 0.3rem; }
 
 #december > p { margin-top: 0.9rem; max-width: 66ch; }
@@ -280,6 +251,23 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 #drain i { display: block; height: 2rem; margin-bottom: 0.3rem; border: 3px solid var(--river); background: var(--forged); }
 #drain .none { background: #fff; }
 #drain strong { font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+/* The second product */
+#coins { display: grid; gap: 2rem 3.5rem; margin-top: 5rem; padding-block: 3.4rem; scroll-margin-top: 0; background: #fff3d1; align-items: center; }
+#coins .picture { border: 3px solid var(--river); }
+#coins .picture svg { display: block; width: 100%; }
+#coins p { margin-top: 0.9rem; max-width: 56ch; }
+#picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
+#picks button { width: auto; min-height: 3rem; margin: 0; padding: 0.55rem 1.2rem 0.45rem; background: #fff; font-size: 1.125rem; }
+#picks button:hover:enabled, #picks [aria-pressed='true'] { background: var(--barrier); }
+#picks a { padding: 0.5rem; font-weight: 600; }
+#coin-answer:not(:empty) { margin-top: 1.1rem; padding: 0.9rem 1.1rem 0.8rem; border: 3px solid var(--river); border-left-width: 14px; background: #fff; }
+#coin-answer h3 { font-size: 1.3rem; line-height: 1.25; }
+#coin-answer p { margin-top: 0.4rem; }
+#coin-answer.open { border-left-color: var(--forged); }
+#coin-answer.capped { border-left-color: var(--barrier); }
+#coin-answer.closed { border-left-color: var(--passed); }
+#coin-answer.waiting p { animation: wait 1.6s ease-in-out infinite alternate; }
+
 #questions h2 { margin-bottom: 0.8rem; }
 #questions details { margin: 0; border-bottom: 2px solid var(--river); }
 #questions summary { padding: 0.8rem 0; font-size: 1.1875rem; }
@@ -297,25 +285,15 @@ code { white-space: nowrap; font: 600 0.95em ui-monospace, monospace; }
 button.quiet { background: #fff; }
 button.quiet:hover:enabled { background: var(--paper); }
 
-@media (max-width: 47.99rem) {
-  /* One step at a time: the list would push the button off the screen. */
-  #steps li:not([aria-current]) { display: none; }
-}
 @media (min-width: 48rem) {
-  #steps { grid-template-columns: repeat(5, 1fr); gap: 1.2rem; }
-  #steps li { grid-template-columns: 3.4rem 1fr; gap: 0.7rem; font-size: 1rem; }
   .sides { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 60rem) {
   /* The cartoon gets a screen of its own. */
   #pictures { display: flex; flex-direction: column; justify-content: center; min-height: 100svh; padding-inline: max(1.25rem, calc(50% - 46rem)); }
   .strip { grid-template-columns: 600fr 440fr 520fr; gap: 0.9rem; }
-  #story { grid-template-columns: 1fr 1.35fr; gap: 3.5rem; margin-top: 2.2rem; }
+  #coins { grid-template-columns: 1fr 1.15fr; }
   #questions { display: grid; grid-template-columns: 1fr 2.2fr; gap: 3.5rem; }
-}
-@media (min-width: 48rem) and (max-width: 75rem) {
-  #steps li { grid-template-columns: 1fr; align-content: start; }
-  #steps svg { width: 3.4rem; }
 }
 /* A wide screen takes the headline in two lines, and the button lands in the middle. */
 @media (min-width: 60rem) {
@@ -328,17 +306,24 @@ button.quiet:hover:enabled { background: var(--paper); }
   .intro .lead { font-size: 1.125rem; }
   .go .button { padding: 0.8rem 2.2rem 0.65rem; }
 }
+@media (max-width: 40rem) {
+  /* The picture is small here, so the words in it have to be larger. */
+  .bubble { font-size: 29px; }
+  .tag { font-size: 24px; }
+  #scene svg { height: auto; aspect-ratio: 640 / 404; }
+  #buttons { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  #buttons button { width: 100%; min-width: 0; padding-inline: 0.6rem; }
+  #buttons button:only-child { grid-column: 1 / -1; }
+  #buttons button:not(:only-child) { font-size: 1.0625rem; }
+  #told { min-height: 5.2em; }
+}
 @media (max-width: 30rem) {
+  nav { column-gap: 0.95rem; }
+  nav a { font-size: 1rem; }
   .first nav { padding-block: 0.7rem 0; }
   .intro .lead { font-size: 1.0625rem; line-height: 1.4; }
   .go .button { padding: 0.8rem 1.8rem 0.65rem; font-size: 1.25rem; }
   nav .name { width: 100%; }
-  #money { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--river); }
-  #money > div { background: #fff; }
-  #money > div + div { border-left: 0; }
-  #keys { grid-template-columns: 1fr; }
-  #keys li:not(.needed) { display: grid; grid-template-columns: 4.2rem 1fr; column-gap: 0.9rem; align-items: center; padding-block: 0.6rem 0.5rem; }
-  #keys svg { grid-row: span 2; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="first">
-<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">Try it</a> <a href="./proof.html">Check a bridge</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
+<nav><a class="name" href="./index.html" aria-current="page">Drawbridge</a> <a href="#try">See it</a> <a href="./proof.html">Check a bridge</a> <a href="#coins">Check a coin</a> <a href="https://github.com/Sakibimam/drawbridge">Code</a></nav>
 <header class="intro">
     <h1>A second lock for crypto bridges, so one stolen key can't empty them</h1>
       <p class="lead">A crypto bridge takes your coins on one blockchain and pays them out on another. Drawbridge checks every payout before it leaves: did a customer really pay this in? If nobody did, no coins go out.</p>
@@ -62,34 +62,16 @@
   </section>
 
   <section id="try">
-    <h2>Try it: rob a bridge, then protect it</h2>
-    <p class="lead">We make a small bridge just for you, with pretend coins. You play everybody in the story, one after the other.</p>
-    <ol id="steps" aria-label="Who you play"></ol>
+    <h2>See it happen</h2>
+    <p class="lead">Press the button, and watch the bridge.</p>
     <div id="story">
-      <div class="words">
-        <div id="told" role="status">
-          <h3 class="said">This bridge holds 1,000,000 coins</h3>
-          <p>They are there to pay its customers. One key opens the wallet, and nothing else protects it.</p>
-        </div>
-        <p id="turn">You are the thief, and you have just stolen that key.</p>
-        <div id="buttons"><button disabled id="act">Steal 500,000 coins</button></div>
-        <p id="wait" role="status"></p>
-      </div>
-      <div class="picture">
-        <div id="stage">
-          <div id="scene"></div>
-          <dl id="money" hidden>
-            <div><dt>Bridge has</dt><dd id="bridge-has">…</dd></div>
-            <div hidden><dt>Customer got</dt><dd id="customer-has">0</dd></div>
-            <div><dt id="thief-label">Thief has</dt><dd id="thief-has">…</dd></div>
-            <div hidden><dt>Stolen since then</dt><dd id="stolen-since">0</dd></div>
-          </dl>
-        </div>
-        <ul id="keys" hidden></ul>
-        <div id="slips" hidden></div>
-        <div id="today" hidden></div>
+      <div id="scene"></div>
+      <div id="panel">
+        <p id="told" role="status">This bridge's wallet is full of other people's coins. One key opens it, and a thief has just stolen that key.</p>
+        <div id="buttons"><button disabled id="act">Let the thief try</button></div>
       </div>
     </div>
+    <p id="again" hidden>Want to be sure that nothing else went out? </p>
     <details id="record" hidden>
       <summary>These are real transactions on test networks. See each of them</summary>
       <ol></ol>
@@ -107,6 +89,26 @@
     <p id="replayed" class="note"></p>
   </section>
 
+  <section id="coins">
+    <div class="picture">
+      <!-- drawing: printing -->
+    </div>
+    <div class="words">
+      <h2>Thieves have a second trick: they print new coins</h2>
+      <p>If a thief can make coins out of nothing, there are suddenly far more of them, and every other coin can lose its value. Yours too.</p>
+      <p>So we check that as well. <strong>Who can make more of a coin? Pick one:</strong></p>
+      <div id="picks">
+        <button disabled type="button" aria-pressed="false" data-coin="USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN">USDC</button>
+        <button disabled type="button" aria-pressed="false" data-coin="USDT0:GATISXX6BZ6NC7IKQBY37CJD4SOZL3CYZJWXEDG6JVIY4WBS6KXJHN6Q">USDT0</button>
+        <button disabled type="button" aria-pressed="false" data-coin="CBIJBDNZNF4X35BJ4FFZWCDBSCKOP5NB4PLG4SNENRMLAPYG4P5FM6VN">SolvBTC</button>
+        <button disabled type="button" aria-pressed="false" data-coin="AQUA:GBNZILSTVQZ4R7IKQDGHYGY2QXL5QOFJYQMXPKWRRM5PAV7Y4M67AQUA">AQUA</button>
+        <a href="./token.html">Another coin</a>
+      </div>
+      <div id="coin-answer" role="status"></div>
+      <p>Some bridges make new coins instead of paying from a wallet. Drawbridge guards those too: only so many a day, and the rest waits for the owner. <a href="./token.html#trial">Print some yourself, then stop it</a>.</p>
+    </div>
+  </section>
+
   <section id="questions">
     <h2>Questions</h2>
     <div>
@@ -116,12 +118,12 @@
     <details><summary>What if Drawbridge breaks or disappears?</summary><p>The bridge keeps the third key in a safe place. With its own key and that one it can pay without us, and remove our key.</p></details>
     <details><summary>What if Drawbridge is hacked?</summary><p>The thief has one key and needs two. If a thief gets two of the three keys, the wallet is lost.</p></details>
     <details><summary>Why is there a daily limit?</summary><p>For everything that the other checks could miss. A very large payment waits until the owner says yes. Anybody the owner trusts can stop it.</p></details>
-    <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The coins have no value. We chose the amounts, and your browser makes the keys for you and plays all sides. A real bridge runs the same code on its own server.</p></details>
+    <details><summary>Is the demo real?</summary><p>The payments are real transactions, and the balances are read from the networks. The two blockchains are two separate test networks of Stellar. The coins have no value. We chose the amounts, and your browser makes the keys and plays everybody. Ana, Leo and the thief are made up. A real bridge runs the same code on its own server.</p></details>
     <details><summary>Can a bridge use it today?</summary><p>Not with real coins. It finds payments on Stellar networks only, other blockchains still need to be added, and nobody outside has audited it. What it cannot protect against is written down <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">in the security notes</a>.</p></details>
     </div>
   </section>
 </main>
-<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Also from us: who can make more of a token?</a></footer>
+<footer><a href="https://github.com/Sakibimam/drawbridge">Code</a> <a href="https://github.com/Sakibimam/drawbridge/blob/main/docs/security.md">Security notes</a> <a href="./token.html">Check a coin</a></footer>
 <script type="module" src="./story.js"></script>
 </body>
 </html>

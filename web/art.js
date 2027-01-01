@@ -46,13 +46,6 @@ export const leo = () => `
   ${face('M6-141q5 8 12 0')}
   ${limb('M8-114q16 10 27-14', '#f08a4b', 11)}${hand(36, -134, SKIN.leo)}`;
 
-/** Runs the bridge. Only the head and shoulders are ever shown. */
-const owner = () => `
-  <path d="M-40-100c2-20 18-28 38-28s34 8 38 28z" fill="#8a5fb0" ${line}/>
-  ${head('#e2b08c')}
-  <path d="M-15-140c-12-2-15-13-10-20-6-10 2-20 11-20 4-11 20-12 25-4 10-1 14 9 7 16-12 0-20 0-27-3-1 8-2 12-6 15z" fill="#d5d9e6" ${line}/>
-  ${face('M6-140q5 4 11-1')}<path d="M2-154c0-8 13-8 13 0s-13 8-13 0zM2-155l-12-2" fill="none" ${ink(2.8)}/>`;
-
 /** `mood` is 'sly' or 'caught'. */
 export const thief = (mood = 'sly', carries = '', holds = '') => `
   ${carries}
@@ -125,6 +118,18 @@ export const story = {
     <path d="M976 284v-54" ${ink(9)}/><g class="boom"><path d="M976 238h-92" ${ink(15)}/><path d="M976 238h-92" ${ink(9, '#fff')}/><path d="M970 238h-84" stroke="${RED}" stroke-width="9" stroke-dasharray="14 13"/></g>
   </svg>`,
 
+  printing: picture(520, 400, 'A thief turns the handle of a machine, and new coins fall out of it onto a pile.', `
+    <path d="M0 0h520v400H0z" fill="#fbd9c9"/><path d="M0 322h520v78H0z" fill="#f3b9a6" ${line}/>
+    <path d="M214 338v-16h22v16zM346 338v-16h22v16z" fill="${INK}" ${line}/>
+    <path d="M200 186h182v138H200z" fill="#8a5fb0" ${line}/><path d="M218 206h146v56H218z" fill="#b794d6" ${line}/>
+    <path d="M232 186v-34h118v34z" fill="#8a5fb0" ${line}/><path d="M246 152l-10-26h110l-10 26z" fill="#b794d6" ${line}/>
+    <text x="291" y="242" text-anchor="middle" font-size="25" font-weight="800" fill="${INK}">New coins</text>
+    <path d="M226 284h44M226 300h30" ${ink(5)}/><path d="M352 276h46l16 20h-62z" fill="#5a6384" ${line}/>
+    <path d="M200 236h-34v-34" fill="none" ${ink(9)}/><path d="M166 198v-10" ${ink(15, YELLOW)}/>
+    ${at(92, 352, thief('sly', '', `${thiefArm('M10-112q22 12 50-4', 64, -116)}`), 1.12)}
+    ${coin(420, 300)}${coin(442, 316)}${[[396, 352], [418, 354], [440, 352], [462, 354], [484, 352], [407, 338], [429, 339], [451, 338], [473, 339], [418, 324], [462, 325], [440, 330]].map(([x, y]) => coin(x, y)).join('')}
+    ${bubble(20, 18, 330, 66, [60, -6, 30], ['Why steal coins?', 'I just make new ones!'])}`),
+
   crossing: picture(600, 380, 'Ana pays 250 coins in on the left side of the river. The bridge pays 250 coins out to Leo on the right side.', `
     <path d="M0 0h600v380H0z" fill="#fbd9c9"/>
     <path d="M0 232c60-36 118-40 176-14s120 20 190-6 160-22 234 12v156H0z" fill="#f3b9a6"/>
@@ -161,22 +166,37 @@ export const story = {
     ${bubble(176, 16, 322, 66, [84, 4, 28], ['Who paid this in? Nobody?', 'Then nothing goes out.'])}`),
 };
 
-/** The little faces that say who you are in the demo. */
-const portrait = (figure, back) => `<svg viewBox="-34 -200 68 76" aria-hidden="true"><path d="M-34-200h68v76h-68z" fill="${back}"/>${figure}</svg>`;
-export const faces = {
-  thief: portrait(thief(), '#2c3a78'), owner: portrait(owner(), '#fbd9c9'), customer: portrait(ana(), '#bfe3f0'),
-};
+const actor = (name, label, figure, size = 0.86) => `<g class="actor ${name}"><text class="tag" y="393">${label}</text><g class="bob"><g class="turn">${at(0, 341, figure, size)}</g></g></g>`;
+const mark = (name, colour, sign) => `<g class="mark ${name}"><path d="M466 200c0-17 11-27 27-27s27 10 27 27-11 27-27 27-27-10-27-27z" fill="${colour}" ${line}/><path d="${sign}" fill="none" ${ink(6.5, '#fff')}/></g>`;
 
-const name = (x, y, text) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="19" font-weight="800" fill="${INK}">${text}</text>`;
-
-/** The picture of the demo. CSS moves the bag, the barrier and the people. */
-export const stage = `<svg viewBox="0 0 640 290" aria-hidden="true">
-  <path d="M0 0h640v290H0z" fill="#fbd9c9"/><path d="M0 232h640v58H0z" fill="#f3b9a6" ${line}/>
-  <g class="one-lock">${at(92, 248, safe(), 1.05)}</g><g class="two-locks">${at(92, 248, safe({ locks: 2 }), 1.05)}</g>
-  <g class="second">${at(290, 246, guard(`${guardLeftArm}${at(-2, -52, book, 1.05)}${hand(-16, -66, SKIN.guard)}`), -1)}</g>
-  <g class="barrier"><path d="M352 262v-66" ${ink(10)}/><g class="arm"><path d="M352 204h-122" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M352 204h-122" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M344 204h-112" stroke="${RED}" stroke-width="10" stroke-dasharray="18 16"/></g></g>
-  <g class="who-thief">${at(548, 262, thief('sly', '', thiefArm('M10-112q20 10 30-6', 42, -122)), -1.08)}</g>
-  <g class="who-customer">${at(548, 262, ana(), -1.08)}</g>
-  ${name(92, 82, 'Bridge\'s wallet')}<g class="second">${name(290, 34, 'Drawbridge')}</g><g class="who-thief">${name(548, 38, 'The thief')}</g><g class="who-customer">${name(548, 38, 'The customer')}</g>
-  <g class="load"><g transform="translate(0 276) scale(1.25)">${bag('')}<text y="-12" text-anchor="middle" font-size="12.5" font-weight="800" fill="${INK}"></text></g></g>
+/**
+ * The demo, on the same river as the first screen. Who paid in is on the left,
+ * the bridge's wallet is in the middle, who wants coins is on the right. The land
+ * goes on past both sides, for screens that are wider than the 640 units.
+ */
+export const stage = `<svg viewBox="0 0 640 404" role="img" aria-label="The river, the bridge with its wallet, and the people of the story">
+  <path d="M-900 0h2440v404H-900z" fill="#dcf0f9"/>
+  <path d="M-900 290c200-60 420-50 620-16s300 30 520-8 360-40 560-10 420 30 740-20v104H-900z" fill="#b5dbe9"/>
+  ${cloud(-190, 120, 0.9)}${cloud(820, 96, 1)}${cloud(-520, 70, 0.8)}${cloud(1130, 130, 0.8)}
+  <path d="M-900 372h2440v32H-900z" fill="#3f8fd2"/>
+  ${house(-330, 346, 62, 92, '#fff', RED, [[14, 74], [38, 74], [14, 40], [38, 40]])}${house(-250, 346, 50, 62, '#f7c8b8', INK, [[20, 44]])}${house(-160, 346, 58, 78, '#fff', '#3d5aa8', [[12, 60], [36, 60]])}
+  ${house(760, 346, 54, 66, '#fff', '#3d5aa8', [[21, 48]])}${house(836, 346, 64, 98, '#bfe0d0', INK, [[14, 80], [40, 80], [14, 46], [40, 46]])}${house(930, 346, 52, 70, '#fff', RED, [[21, 50]])}
+  <path d="M-910 346c300-8 800-8 1066-4 12 18 10 42 16 72H-910z" fill="#7dbb5c" ${line}/><path d="M1550 346c-300-8-760-8-1016-4-12 18-10 42-16 72h1040z" fill="#e7b04a" ${line}/>
+  <path d="M196 352h24v62h-24zM506 352h20v62h-20z" fill="#8d97b8" ${line}/><path d="M140 340h410v17H140z" fill="${INK}" ${line}/>
+  <g class="board"><path d="M22 340V150" ${ink(7)}/><path class="ring" d="M4 88h180v78H4z" fill="none" ${ink(16, YELLOW)}/><path d="M4 90l180-3 1 78-182 3z" fill="#fff" ${line}/>
+    <text x="94" y="115" text-anchor="middle" font-size="21" font-weight="700" fill="${INK}">Paid in</text><text class="paid" x="94" y="150" text-anchor="middle" font-size="32" font-weight="800" fill="${INK}">nothing</text></g>
+  <path class="look" d="M402 196Q300 84 196 124" fill="none" ${ink(6)} stroke-dasharray="1 15"/>
+  ${actor('ana', 'Ana', ana())}
+  <g class="purse"><g transform="translate(0 340) scale(1.25)">${bag('')}<text class="sum" y="-12" text-anchor="middle" font-size="12.5" font-weight="800" fill="${INK}"></text></g></g>
+  <path d="M192 340V206h156v134z" fill="#fff" ${line}/><path d="M176 208l94-54 94 54z" fill="#3d5aa8" ${line}/>
+  <text x="270" y="197" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">Bridge</text>
+  <text class="balance" x="270" y="234" text-anchor="middle" font-size="25" font-weight="800" fill="${INK}"></text>
+  <g class="drops">${coin(240, 120)}${coin(300, 104)}${coin(268, 84)}</g>
+  <g class="shut-one">${at(270, 339, safe(), 0.66)}</g><g class="shut-two">${at(270, 339, safe({ locks: 2 }), 0.66)}</g><g class="wide-open">${at(252, 339, safe({ open: true }), 0.66)}</g>
+  ${actor('guard', 'Drawbridge', guard(`${guardLeftArm}${at(-2, -52, book, 1.05)}${hand(-16, -66, SKIN.guard)}`))}
+  <g class="rail"><path d="M500 340v-60" ${ink(10)}/><g class="boom2"><path d="M500 288h-96" ${ink(17)}/><path d="M500 288h-96" ${ink(10, '#fff')}/><path d="M494 288h-88" stroke="${RED}" stroke-width="10" stroke-dasharray="15 14"/></g></g>
+  ${actor('leo', 'Leo', leo())}
+  ${actor('thief', 'Thief', `<g class="sly">${thief('sly', '', `${at(54, -126, key(), 0.95)}${thiefArm('M10-112q18 12 32-8', 44, -122)}`)}</g><g class="caught">${thief('caught', '', `${at(54, -112, key(), 0.95)}${thiefArm('M10-112q18 14 32 2', 44, -110)}`)}</g>`)}
+  ${mark('no', RED, 'M484 191l18 18M502 191l-18 18')}${mark('yes', GREEN, 'M481 201l9 10 16-20')}
+  <g class="bubble"></g>
 </svg>`;
