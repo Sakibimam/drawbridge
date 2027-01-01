@@ -73,6 +73,28 @@ pre { max-height: 14rem; overflow: auto; padding: 0.75rem; border: 1px solid var
 .stamp { margin-top: 0.25rem; color: var(--passed); font-weight: 600; }
 .stamp.bad { color: var(--refused); }
 
+/* The checks of one payout */
+.pipeline { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.pipeline header { display: flex; align-items: center; gap: 0.75rem; min-height: 2.5rem; padding: 0.35rem 1rem; border-bottom: 1px solid var(--line); }
+.pipeline h3 { margin-right: auto; }
+.badge { padding: 0.1rem 0.5rem; border: 1px solid var(--held); border-radius: 4px; color: var(--held); font-size: 0.8125rem; font-weight: 600; }
+.clock { color: var(--muted); font-size: 0.8125rem; }
+.pipeline ol { list-style: none; padding: 0; }
+.pipeline li { display: grid; grid-template-columns: 0.625rem minmax(0, 15rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 0 0.75rem; min-height: 2.5rem; padding: 0.25rem 1rem; font-size: 0.875rem; line-height: 1.35; }
+.pipeline li + li { border-top: 1px solid var(--line); }
+.pipeline .dot { width: 0.625rem; height: 0.625rem; border: 1px solid #94a3b8; border-radius: 50%; transition: transform 250ms ease-out; }
+.pipeline .found { color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.pipeline .word { font-size: 0.8125rem; font-weight: 600; text-align: right; }
+.pipeline [data-state='running'] { --state: var(--running); }
+.pipeline [data-state='passed'] { --state: var(--passed); }
+.pipeline [data-state='failed'] { --state: var(--refused); }
+.pipeline :is([data-state='held'], [data-state='error']) { --state: var(--held); }
+.pipeline :is([data-state='running'], [data-state='passed'], [data-state='failed'], [data-state='held'], [data-state='error']) .dot { border-color: var(--state); background: var(--state); }
+.pipeline [data-state='running'] .dot { transform: scale(1.35); }
+.pipeline .word { color: var(--state, var(--muted)); }
+.pipeline [data-state='skipped'] { color: var(--muted); }
+.pipeline [data-state='skipped'] .dot { border-style: dashed; }
+
 /* What happened in the whole run, and where to check it */
 .proofs { margin-top: 1rem; text-align: left; }
 .proofs ol { list-style: none; margin-top: 0.75rem; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
@@ -147,6 +169,8 @@ main > header { padding-top: 0.5rem; }
   .proofs dl { grid-template-columns: 1fr 1.7fr 1.6fr 1.1fr; }
 }
 @media (max-width: 40rem) {
+  .pipeline li { grid-template-columns: 0.625rem minmax(0, 1fr) auto; }
+  .pipeline .found { grid-area: 2 / 2 / 3 / 4; }
   h1 { margin-top: 1rem; font-size: 2rem; }
   nav { column-gap: 1rem; padding-block: 0.75rem; }
   nav .name { width: 100%; }
