@@ -6,6 +6,7 @@ import {
 } from '../cosigner/demo.mjs';
 import { readWallet, weakSpots } from '../cosigner/wallet.mjs';
 import { audit } from '../cosigner/audit.mjs';
+import { readRefusals } from '../cosigner/refusals.mjs';
 import { Chain, UNIT } from './chain.mjs';
 import { upload } from './deployment.mjs';
 
@@ -51,6 +52,8 @@ done('an honest deposit on the other chain is paid out');
 await assert.rejects(payOut(chain, w, order), no('already-signed'));
 done('the same deposit is not paid twice');
 
+// One note at a time. Without this pause the next one would be left out.
+await w.signer.noting;
 await assert.rejects(payOut(chain, w, { to: thief, amount: 400_000n * UNIT, deposit: 'ab'.repeat(32) }), no('no-such-deposit'));
 done('no deposit, no signature');
 
@@ -59,6 +62,7 @@ await assert.rejects(payOut(chain, w, { ...order, to: thief }), no('wrong-receiv
 assert.equal((await w.rulebook.room()).used, 250n * UNIT);
 done('a tiny deposit and the deposit of somebody else do not help, and use up no room');
 
+// The last refusal is still being written down, from the same account.
 assert.equal((await payOut(chain, w, large)).status, 'held');
 await w.rulebook.approve(w.owner, large.deposit);
 assert.equal((await payOut(chain, w, large)).status, 'signed');
@@ -73,6 +77,12 @@ done('a guardian cancels one, and all payouts are paused');
 const clean = await audit(chain, w.rulebook);
 assert.deepEqual([clean.paid.length, clean.strange.length, clean.weak], [2, 0, []]);
 done('the audit finds a rulebook entry for every payout');
+
+await w.signer.noting;
+await chain.caughtUp((await chain.latest()).sequence);
+const notes = await readRefusals(chain, w.cosigner.publicKey());
+assert.ok(notes.some(({ code, deposit }) => code === 'no-such-deposit' && deposit === 'ab'.repeat(32)));
+done(`the refusals are on Stellar: ${notes.map(({ code }) => code).join(', ')}`);
 
 const rescue = await writePayout(chain, w, { to: customer, amount: UNIT });
 rescue.sign(w.backup);

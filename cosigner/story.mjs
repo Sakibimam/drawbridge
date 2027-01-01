@@ -73,7 +73,7 @@ export class Story {
   async protect() {
     const { chain, other, w } = this;
     if (!w.signer) {
-      await turnOn(chain, other, w, ({ hash }) => { if (hash) w.protection = hash; }, (event) => { this.event = event; });
+      await turnOn(chain, other, w, ({ hash }) => { if (hash) w.protection = hash; }, (event) => { this[event.status === 'noted' ? 'noted' : 'event'] = event; });
     }
     const { thresholds } = await readWallet(chain, w.wallet.publicKey());
     if (thresholds.med_threshold !== 2) throw new Error('The wallet does not need two keys');
@@ -86,20 +86,29 @@ export class Story {
     };
   }
 
+  /** The hash of the note about this refusal, when the network has it. */
+  async noteOf(deposit) {
+    await this.w.signer.noting;
+    return this.noted?.deposit === deposit ? this.noted.hash : undefined;
+  }
+
   /** Tries one theft. Returns only if the answer is a clear no and the thief got nothing. */
   async refusal(step, order, said) {
     const { chain, w } = this;
     const before = w.stolen;
     const full = { to: w.thief.publicKey(), amount: w.left, ...order };
     let answer;
+    let note;
     this.event = undefined;
     try {
       if (full.deposit) await payOut(chain, w, full);
       else await chain.submit(await writePayout(chain, w, full));
     } catch (error) {
       // Only these two are an answer. Anything else is a network that has a problem.
-      if (error.name === 'No') answer = this.heard();
-      else if (error.name === 'Refused' && error.message.includes('txBadAuth')) {
+      if (error.name === 'No') {
+        answer = this.heard();
+        note = this.noteOf(full.deposit);
+      } else if (error.name === 'Refused' && error.message.includes('txBadAuth')) {
         answer = { decidedBy: BY.network, reason: 'One signature is not enough for this wallet' };
       } else throw error;
     }
@@ -110,7 +119,7 @@ export class Story {
       said,
       left,
       proofs: [{
-        step, ...answer, reason: `Refused. ${answer.reason}.`, network: 'testnet', account: w.wallet.publicKey(), balance: left,
+        step, ...answer, reason: `Refused. ${answer.reason}.`, network: 'testnet', account: w.wallet.publicKey(), balance: left, note,
       }],
     };
   }

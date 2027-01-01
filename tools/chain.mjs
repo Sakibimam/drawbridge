@@ -126,13 +126,14 @@ export class Chain {
   }
 
   /** Signs with one key or several, sends and waits. Test networks only, whatever the caller asks for. */
-  async send(keys, operations, { source: account = [keys].flat()[0].publicKey() } = {}) {
+  async send(keys, operations, { source: account = [keys].flat()[0].publicKey(), memo } = {}) {
     if (!this.network.test) throw new Error('Drawbridge only sends to test networks');
     const list = [operations].flat();
     const source = await this.patiently(() => this.rpc.getAccount(account));
     const builder = new TransactionBuilder(source, {
       fee: String(100_000 * list.length),
       networkPassphrase: this.network.passphrase,
+      memo,
     });
     list.forEach((operation) => builder.addOperation(operation));
     let tx = builder.setTimebounds(0, await this.now() + 90).build();

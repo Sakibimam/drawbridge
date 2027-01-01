@@ -11,7 +11,7 @@ export function proofPanel(place) {
   const cards = new Map();
 
   /** One card for each step. The same step again takes the place of the first one. */
-  function proof({ step, decidedBy, reason, network, tx, account, balance }) {
+  function proof({ step, decidedBy, reason, network, tx, account, balance, note }) {
     if (!NETWORKS[network]) throw new Error(`Unknown network: ${network}`);
     const card = make('li');
     const facts = make('dl');
@@ -21,13 +21,18 @@ export function proofPanel(place) {
       words.append(...value);
       row.append(make('dt', '', name), words);
       facts.append(row);
+      return words;
     };
     fact('Decided by', decidedBy);
     fact('Why', reason);
     const where = [NAMES[network]];
     if (tx) where.push(', ', link('see the transaction', page(network, 'tx', tx)));
     else if (balance) where.push('. There is no transaction, because it was refused before it got there.');
-    fact('Where', ...where);
+    const words = fact('Where', ...where);
+    // The note comes some seconds after the refusal. `note` is its hash, or a promise of it.
+    Promise.resolve(note).then((hash) => {
+      if (hash) words.append(' Drawbridge wrote its no on Stellar: ', link('see the note', page(network, 'tx', hash)), '.');
+    });
     if (balance) fact('In the wallet now', `${balance} coins, `, link('see the wallet', page(network, 'account', account)));
     else if (account?.startsWith('C')) fact('Rulebook', link('see the contract', page(network, 'contract', account)));
     else if (account) fact('Wallet', link('see its keys', page(network, 'account', account)));

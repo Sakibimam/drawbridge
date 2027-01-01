@@ -2,6 +2,7 @@
 // real deposit asked for, and only after the public rulebook allowed it.
 import { compare } from './deposits.mjs';
 import { No, readPayout } from './policy.mjs';
+import { recordRefusal, worthNoting } from './refusals.mjs';
 
 /**
  * How long after its end a lost payout can be signed again, in seconds. Servers
@@ -12,10 +13,11 @@ const MEMORY = 86_400;
 export class Cosigner {
   /**
    * `key` is one of the three keys of the wallet, and useless alone. `report`
-   * hears about every decision, also about refusals.
+   * hears about every decision, also about refusals. `note` writes a refusal on
+   * Stellar and returns the hash.
    */
-  constructor({ chain, key, wallet, bridgeKey = wallet, asset, deposits, rulebook, report = () => {} }) {
-    Object.assign(this, { chain, key, wallet, bridgeKey, asset, deposits, rulebook, report });
+  constructor({ chain, key, wallet, bridgeKey = wallet, asset, deposits, rulebook, report = () => {}, note = recordRefusal }) {
+    Object.assign(this, { chain, key, wallet, bridgeKey, asset, deposits, rulebook, report, note });
     this.last = Promise.resolve();
   }
 
@@ -35,12 +37,32 @@ export class Cosigner {
       this.report({ ...answer, payout });
       return answer;
     } catch (error) {
-      if (error.name === 'No') this.report({ status: 'refused', code: error.code, reason: error.message, payout });
+      if (error.name === 'No') {
+        this.report({ status: 'refused', code: error.code, reason: error.message, payout });
+        this.remember(error.code, payout?.deposit);
+      }
       throw error;
     }
   }
 
+  /**
+   * Writes a refusal on Stellar. Nobody waits for it, and if it fails nothing
+   * else changes. While one is being written the others are left out, or a thief
+   * could hold up honest payouts with a pile of refusals.
+   */
+  remember(code, deposit) {
+    if (this.noting || !worthNoting(code)) return;
+    this.noting = Promise.resolve()
+      .then(() => this.note(this.chain, this.key, { deposit, code }))
+      .then((hash) => this.report({ status: 'noted', code, deposit, hash }))
+      .catch(() => {})
+      .finally(() => { this.noting = undefined; });
+  }
+
   async ask(payout) {
+    // The rulebook is called from the same account, and two transactions of one
+    // account at once would get in each other's way.
+    await this.noting;
     let state = await this.rulebook.admit(this.key, payout);
     if (state.name === 'Held') return { status: 'held', deposit: payout.deposit };
     if (state.name === 'Cancelled') throw new No('cancelled', 'This payout was cancelled');

@@ -2,6 +2,7 @@
 //
 // Compares every payout of a protected wallet with its public rulebook.
 import { audit } from '../cosigner/audit.mjs';
+import { readRefusals } from '../cosigner/refusals.mjs';
 import { Rulebook } from '../cosigner/rulebook.mjs';
 import { Chain, units } from './chain.mjs';
 
@@ -18,6 +19,9 @@ try {
   for (const one of strange) console.log(`! ${one.why}: ${one.amount ? units(one.amount) : ''} ${one.type} ${chain.link(one.hash)}`);
   for (const one of weak) console.log(`! ${one}`);
   if (unseenBefore) console.log(`We cannot see spending permissions from before ${unseenBefore.toISOString().slice(0, 10)}`);
+  const refusals = await readRefusals(chain, config.cosigner);
+  console.log(refusals.length ? `Refusals that the co-signer wrote down, the newest first. It does not write down every one:` : 'The co-signer wrote down no refusals');
+  for (const one of refusals) console.log(`- ${one.at} ${one.code} ${chain.link(one.hash)}`);
   if (strange.length || weak.length) process.exitCode = 2;
   else console.log('Nothing went around the co-signer');
 } catch (error) {
